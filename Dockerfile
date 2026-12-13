@@ -146,6 +146,7 @@ RUN set -eux; \
     : "${AIDOKU_CLI_REV:?empty build arg; run ./build.sh, which resolves versions}"; \
     cargo install --git https://github.com/Aidoku/aidoku-rs \
       --rev "${AIDOKU_CLI_REV}" aidoku-cli; \
+    rm -rf /root/.cargo/registry /root/.cargo/git; \
     aidoku --help >/dev/null
 
 # GitHub CLI from its release tarball (version from versions.sh). No glab: the
