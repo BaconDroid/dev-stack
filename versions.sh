@@ -24,6 +24,7 @@ emit OPENCODE_VERSION "$(
 )"
 
 emit ORCA_VERSION "$(github_tag stablyai/orca)"
+emit AIDOKU_CLI_REV "$(curl -fsSL 'https://api.github.com/repos/Aidoku/aidoku-rs/commits?per_page=1' | grep -m1 '"sha"' | cut -d'"' -f4)"
 
 emit RUST_VERSION "$(
     curl -fsSL https://static.rust-lang.org/dist/channel-rust-stable.toml \

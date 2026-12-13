@@ -125,7 +125,7 @@ jobs:
           'command -v cc cargo rustfmt rust-analyzer luacheck busted
           git-lfs cmake fish zsh sqlite3 shfmt yq shellcheck
           actionlint hadolint ruff stylua selene lua-language-server uv
-          basedpyright'
+          basedpyright aidoku'
 
       # These were removed on purpose: no go.mod and no GitLab remote anywhere in
       # the workspace, no [tool.poetry], no SQL project, and gdb had no caller.
@@ -148,7 +148,7 @@ jobs:
       # image would leave the smoke job green while baking an older tool.
       - name: image carries the resolved versions
         run: |
-          for v in OPENCODE_VERSION ORCA_VERSION; do
+          for v in OPENCODE_VERSION ORCA_VERSION AIDOKU_CLI_REV; do
             want=$(sed -n "s/^$v=//p" "$RUNNER_TEMP/versions.env")
             got=$(docker run --rm --entrypoint printenv dev-stack:ci "$v")
             echo "$v: resolved=$want image=$got"

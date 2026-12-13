@@ -19,6 +19,7 @@ ARG OPENCODE_VERSION
 ARG ORCA_VERSION
 ARG RUST_VERSION
 ARG ACTIONLINT_VERSION
+ARG AIDOKU_CLI_REV
 ARG HADOLINT_VERSION
 ARG STYLUA_VERSION
 ARG SELENE_VERSION
@@ -134,6 +135,16 @@ RUN set -eux; \
     /root/.cargo/bin/rustc --version; \
     /root/.cargo/bin/cargo --version; \
     /root/.cargo/bin/rustup target add wasm32-unknown-unknown
+
+# Aidoku CLI: builds and packages the Aidoku sources (the same
+# `cargo install --git ... aidoku-cli` their CI action runs, pinned to the
+# revision versions.sh resolved). No test-runner: it needs libssl and is only
+# used by the sources' own CI.
+RUN set -eux; \
+    : "${AIDOKU_CLI_REV:?empty build arg; run ./build.sh, which resolves versions}"; \
+    cargo install --git https://github.com/Aidoku/aidoku-rs \
+      --rev "${AIDOKU_CLI_REV}" aidoku-cli; \
+    aidoku --help >/dev/null
 ENV PATH="/root/.cargo/bin:${PATH}"
 
 # GitHub CLI from its release tarball (version from versions.sh). No glab: the
@@ -230,7 +241,8 @@ RUN chmod 0755 /usr/local/bin/dev-stack-entrypoint
 # Declared last: an ENV changes the config of every later RUN, which would put
 # a version bump back on the cache path of the whole toolchain.
 ENV ORCA_VERSION=${ORCA_VERSION} \
-    OPENCODE_VERSION=${OPENCODE_VERSION}
+    OPENCODE_VERSION=${OPENCODE_VERSION} \
+    AIDOKU_CLI_REV=${AIDOKU_CLI_REV}
 
 # orca serve (WebSocket 6768) and the optional headless opencode server (4096).
 EXPOSE 6768 4096

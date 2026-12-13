@@ -20,6 +20,8 @@ Docker image bundling dev tooling for coding agents, on **Debian stable**:
   running the plugin specs under LuaJIT, plus `stylua`, `selene` and
   `lua-language-server`).
 - `cmake`, `fish`, `zsh`, `sqlite3`, `shfmt`.
+- **Aidoku CLI** (`aidoku`) - builds and packages the Aidoku sources, at the
+  revision `versions.sh` resolved (same `cargo install --git` their CI runs).
 - `tmux`, `ripgrep` (`rg`), `fd-find`, `openssh-client` (git over SSH), `tzdata`,
   `jq`, `yq` (with `python3-yaml`, so `import yaml` works), `shellcheck`,
   `actionlint`, `hadolint`, `curl`, `unzip`/`zip`, `less`, `procps`.
