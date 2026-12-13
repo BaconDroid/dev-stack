@@ -173,7 +173,9 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*; \
     node --version; \
     npm --version; \
-    npm install -g typescript typescript-language-server @biomejs/biome prettier
+    npm install -g typescript typescript-language-server @biomejs/biome prettier \
+      "basedpyright@${BASEDPYRIGHT_VERSION}"; \
+    basedpyright --version
 
 # bun (fast JS runtime / package manager). The installer lands in /root/.bun/bin,
 # which is on PATH above.
@@ -181,10 +183,11 @@ RUN set -eux; \
     curl -fsSL https://bun.sh/install | bash; \
     /root/.bun/bin/bun --version
 
-# uv + Python tools (roadmap #1): ruff (lint/format), basedpyright (types),
-# sqlfluff (SQL). uv comes from its release tarball so its version is pinned like
-# every other tool; UV_TOOL_BIN_DIR points the tool shims at /usr/local/bin so
-# nothing depends on ~/.local/bin being on PATH.
+# uv + Python tools (roadmap #1): ruff (lint/format) and sqlfluff (SQL).
+# uv comes from its release tarball so its version is pinned like every other
+# tool; UV_TOOL_BIN_DIR points the tool shims at /usr/local/bin so nothing depends
+# on ~/.local/bin being on PATH. basedpyright goes through npm instead of uv: the
+# npm package is 27 MB against274 MB for the uv tool, which bundles its own Node.
 RUN set -eux; \
     : "${UV_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
     curl -fsSL -o /tmp/uv.tar.gz \
@@ -197,13 +200,11 @@ RUN set -eux; \
 
 RUN set -eux; \
     : "${RUFF_VERSION:?empty build arg; run ./build.sh, which resolves versions}" \
-      "${BASEDPYRIGHT_VERSION:?empty build arg; run ./build.sh, which resolves versions}" \
       "${SQLFLUFF_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
-    env UV_TOOL_BIN_DIR=/usr/local/bin uv tool install --python python3 "ruff==${RUFF_VERSION}"; \
-    env UV_TOOL_BIN_DIR=/usr/local/bin uv tool install --python python3 "basedpyright==${BASEDPYRIGHT_VERSION}"; \
-    env UV_TOOL_BIN_DIR=/usr/local/bin uv tool install --python python3 "sqlfluff==${SQLFLUFF_VERSION}"; \
+    env UV_TOOL_BIN_DIR=/usr/local/bin UV_NO_CACHE=1 uv tool install --python python3 "ruff==${RUFF_VERSION}"; \
+    env UV_TOOL_BIN_DIR=/usr/local/bin UV_NO_CACHE=1 uv tool install --python python3 "sqlfluff==${SQLFLUFF_VERSION}"; \
+    rm -rf /root/.cache/uv; \
     ruff --version; \
-    basedpyright --version; \
     sqlfluff --version
 
 # opencode CLI. The official installer lands in /root/.opencode/bin, which is on
