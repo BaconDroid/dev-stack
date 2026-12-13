@@ -138,6 +138,9 @@ jobs:
 
       # Orca is fetched at runtime (ORCA_ENABLE=1). With the default the
       # entrypoint must idle instead of execing a missing AppRun.
+      - name: the Aidoku sources target is installed
+        run: docker run --rm --entrypoint sh dev-stack:ci -c 'rustup target list --installed | grep -qx wasm32-unknown-unknown'
+
       - name: entrypoint idles when Orca is disabled
         run: docker run --rm --entrypoint grep dev-stack:ci -q 'sleep infinity' /usr/local/bin/dev-stack-entrypoint
 

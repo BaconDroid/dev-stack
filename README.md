@@ -13,9 +13,9 @@ Docker image bundling dev tooling for coding agents, on **Debian stable**:
   `cargo test` / `clippy` can link), Rust via rustup (latest stable `RUST_VERSION`:
   `cargo`, `rustc`, `rustfmt`, `clippy`, `rust-analyzer`),
   Python 3 (`pip`, `venv`) + `uv` with `ruff` and
-  `basedpyright`, Lua. Only the host Rust target is installed: rakuyomi runs
-  Aidoku sources through the native `wasmi` interpreter, so no wasm32 toolchain
-  is needed.
+  `basedpyright`, Lua, plus the `wasm32-unknown-unknown` Rust target the Aidoku
+  sources are compiled for. rakuyomi itself builds for the host, ARM musl
+  e-readers (via `cross`) and Android (via cargo-ndk, NDK not included).
   (`luajit`, `luacheck` installed exactly as rakuyomi's CI does, `busted`
   running the plugin specs under LuaJIT, plus `stylua`, `selene` and
   `lua-language-server`).
