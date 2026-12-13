@@ -136,6 +136,8 @@ RUN set -eux; \
     /root/.cargo/bin/cargo --version; \
     /root/.cargo/bin/rustup target add wasm32-unknown-unknown
 
+ENV PATH="/root/.cargo/bin:${PATH}"
+
 # Aidoku CLI: builds and packages the Aidoku sources (the same
 # `cargo install --git ... aidoku-cli` their CI action runs, pinned to the
 # revision versions.sh resolved). No test-runner: it needs libssl and is only
@@ -145,7 +147,6 @@ RUN set -eux; \
     cargo install --git https://github.com/Aidoku/aidoku-rs \
       --rev "${AIDOKU_CLI_REV}" aidoku-cli; \
     aidoku --help >/dev/null
-ENV PATH="/root/.cargo/bin:${PATH}"
 
 # GitHub CLI from its release tarball (version from versions.sh). No glab: the
 # workspace has no GitLab remote and no .gitlab-ci.yml anywhere.
