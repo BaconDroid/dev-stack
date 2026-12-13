@@ -78,21 +78,20 @@ RUN set -eux; \
     luajit -v; \
     busted --version
 
-# Remaining declared tools: git-lfs, cmake, fish, zsh, plus the e2e runtime
-# rakuyomi's ci/run-e2e-tests.sh needs (xvfb-run, fluxbox) and small utilities.
-# No ffmpeg: Debian's package drags a ~500 MB codec tree and the static build is
-# 80-160 MB alone, so it stays out of the image (see README for the on-demand
-# line). No Go either - nothing in the workspace builds it.
+# Remaining declared tools: git-lfs, cmake, fish, zsh, sqlite3, shfmt.
+# xvfb/fluxbox (332 MB of X server dependencies) and ffmpeg (511 MB) stay out:
+# rakuyomi's e2e script needs them, but only when it runs - see README for the
+# on-demand lines. No Go either: nothing in the workspace builds it.
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-      git-lfs cmake fish zsh xvfb fluxbox sqlite3 shfmt; \
+      git-lfs cmake fish zsh sqlite3 shfmt; \
     rm -rf /var/lib/apt/lists/*; \
     git lfs version; \
     cmake --version; \
     fish --version; \
     zsh --version; \
-    command -v xvfb-run fluxbox sqlite3 shfmt
+    command -v sqlite3 shfmt
 
 # Lua companions (roadmap #1): stylua (format), selene (lint),
 # lua-language-server (LSP). Specs still run under LuaJIT (see above).
@@ -161,14 +160,15 @@ RUN set -eux; \
     chmod 0755 /usr/local/bin/hadolint; \
     hadolint --version
 
-# Node.js LTS (many agent tools depend on it).
+# Node.js LTS (many agent tools depend on it). No global @biomejs/biome: the
+# only project with a biome.json carries its own copy in devDependencies.
 RUN set -eux; \
     curl -fsSL https://deb.nodesource.com/setup_22.x | bash -; \
     apt-get install -y --no-install-recommends nodejs; \
     rm -rf /var/lib/apt/lists/*; \
     node --version; \
     npm --version; \
-    npm install -g typescript typescript-language-server @biomejs/biome prettier \
+    npm install -g typescript typescript-language-server prettier \
       "basedpyright@${BASEDPYRIGHT_VERSION}"; \
     basedpyright --version
 

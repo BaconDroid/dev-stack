@@ -18,19 +18,17 @@ Docker image bundling dev tooling for coding agents, on **Debian stable**:
   (`luajit`, `luacheck` installed exactly as rakuyomi's CI does, `busted`
   running the plugin specs under LuaJIT, plus `stylua`, `selene` and
   `lua-language-server`).
-- `cmake`, `fish`, `zsh`, and the display stack rakuyomi's e2e script runs
-  under: `xvfb-run`, `fluxbox`.
+- `cmake`, `fish`, `zsh`, `sqlite3`, `shfmt`.
 - `tmux`, `ripgrep` (`rg`), `fd-find`, `openssh-client` (git over SSH), `tzdata`,
   `jq`, `yq` (with `python3-yaml`, so `import yaml` works), `shellcheck`,
-  `actionlint`, `hadolint`, `shfmt`, `sqlite3`, `curl`, `unzip`/`zip`, `less`,
-  `procps`.
+  `actionlint`, `hadolint`, `curl`, `unzip`/`zip`, `less`, `procps`.
 
-`ffmpeg` is deliberately absent: Debian's package pulls a ~500 MB codec tree and
-the static build is 80 MB alone. Install it when you actually run the e2e
-recording:
+`xvfb`, `fluxbox` (332 MB of X server dependencies) and `ffmpeg` (511 MB) are
+deliberately absent: rakuyomi's `ci/run-e2e-tests.sh` needs all three, but only
+when it runs. Install them for that session:
 
 ```sh
-apt-get update && apt-get install -y --no-install-recommends ffmpeg
+apt-get update && apt-get install -y --no-install-recommends xvfb fluxbox ffmpeg
 ```
 
 Everything else is baked at build time. The `Dockerfile` pins no versions:
@@ -295,8 +293,9 @@ recreate.
   add a user and remap the `~/.config` paths.
 - **Agent discovery is PATH-based.** Orca scans `~/.opencode/bin` (where the
   installer places opencode) among other install dirs; no config file needed.
-- **Headless display.** Orca starts Xvfb itself when `DISPLAY` is unset;
-  `xvfb` is installed and `LIBGL_ALWAYS_SOFTWARE=1` avoids GPU/DRM warnings.
+- **Headless display.** Orca starts Xvfb itself when `DISPLAY` is unset; the
+  entrypoint installs `xvfb` with the rest of the Electron stack when
+  `ORCA_ENABLE=1`, and `LIBGL_ALWAYS_SOFTWARE=1` avoids GPU/DRM warnings.
 - **No official Orca image exists**; this image is built here.
 
 ## Build locally
