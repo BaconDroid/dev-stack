@@ -19,6 +19,7 @@ ARG OPENCODE_VERSION
 ARG ORCA_VERSION
 ARG RUST_VERSION
 ARG ACTIONLINT_VERSION
+ARG HADOLINT_VERSION
 ARG STYLUA_VERSION
 ARG SELENE_VERSION
 ARG LUA_LS_VERSION
@@ -77,18 +78,21 @@ RUN set -eux; \
     luajit -v; \
     busted --version
 
-# Remaining declared tools: git-lfs, cmake, fish, zsh. No Go: nothing in the
-# workspace builds Go (the only Go consumer was golangci-lint), and `snip`/`ccsn`
-# ship as prebuilt binaries.
+# Remaining declared tools: git-lfs, cmake, fish, zsh, plus the e2e runtime
+# rakuyomi's ci/run-e2e-tests.sh needs (xvfb-run, fluxbox) and small utilities.
+# No ffmpeg: Debian's package drags a ~500 MB codec tree and the static build is
+# 80-160 MB alone, so it stays out of the image (see README for the on-demand
+# line). No Go either - nothing in the workspace builds it.
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-      git-lfs cmake fish zsh; \
+      git-lfs cmake fish zsh xvfb fluxbox sqlite3 shfmt; \
     rm -rf /var/lib/apt/lists/*; \
     git lfs version; \
     cmake --version; \
     fish --version; \
-    zsh --version
+    zsh --version; \
+    command -v xvfb-run fluxbox sqlite3 shfmt
 
 # Lua companions (roadmap #1): stylua (format), selene (lint),
 # lua-language-server (LSP). Specs still run under LuaJIT (see above).
@@ -124,7 +128,8 @@ RUN set -eux; \
         --profile minimal \
         -c rustfmt -c clippy -c rust-analyzer; \
     /root/.cargo/bin/rustc --version; \
-    /root/.cargo/bin/cargo --version
+    /root/.cargo/bin/cargo --version; \
+    /root/.cargo/bin/rustup target add wasm32-unknown-unknown wasm32-wasip1
 ENV PATH="/root/.cargo/bin:${PATH}"
 
 # GitHub CLI from its release tarball (version from versions.sh). No glab: the
@@ -147,6 +152,14 @@ RUN set -eux; \
     install -m 0755 /tmp/actionlint /usr/local/bin/actionlint; \
     rm -rf /tmp/actionlint.tar.gz /tmp/actionlint; \
     actionlint --version
+
+# hadolint: Dockerfile lint (not packaged in Debian), same pattern.
+RUN set -eux; \
+    : "${HADOLINT_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
+    curl -fsSL -o /usr/local/bin/hadolint \
+      "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"; \
+    chmod 0755 /usr/local/bin/hadolint; \
+    hadolint --version
 
 # Node.js LTS (many agent tools depend on it).
 RUN set -eux; \

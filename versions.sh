@@ -33,6 +33,7 @@ emit RUST_VERSION "$(
 
 emit ACTIONLINT_VERSION "$(github_tag rhysd/actionlint | sed 's/^v//')"
 emit STYLUA_VERSION "$(github_tag JohnnyMorganz/StyLua | sed 's/^v//')"
+emit HADOLINT_VERSION "$(github_tag hadolint/hadolint | sed 's/^v//')"
 emit SELENE_VERSION "$(github_tag Kampfkarren/selene | sed 's/^v//')"
 emit LUA_LS_VERSION "$(github_tag LuaLS/lua-language-server | sed 's/^v//')"
 emit UV_VERSION "$(github_tag astral-sh/uv | sed 's/^v//')"

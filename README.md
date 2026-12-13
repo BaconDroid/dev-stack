@@ -13,19 +13,30 @@ Docker image bundling dev tooling for coding agents, on **Debian stable**:
   `cargo test` / `clippy` can link), Rust via rustup (latest stable `RUST_VERSION`:
   `cargo`, `rustc`, `rustfmt`, `clippy`, `rust-analyzer`),
   Python 3 (`pip`, `venv`) + `uv` with `ruff` and
-  `basedpyright`, Lua
+  `basedpyright`, Lua, and the Rust `wasm32-unknown-unknown` / `wasm32-wasip1`
+  targets rakuyomi builds with.
   (`luajit`, `luacheck` installed exactly as rakuyomi's CI does, `busted`
   running the plugin specs under LuaJIT, plus `stylua`, `selene` and
   `lua-language-server`).
-- `cmake`, `fish`, `zsh`.
+- `cmake`, `fish`, `zsh`, and the display stack rakuyomi's e2e script runs
+  under: `xvfb-run`, `fluxbox`.
 - `tmux`, `ripgrep` (`rg`), `fd-find`, `openssh-client` (git over SSH), `tzdata`,
   `jq`, `yq` (with `python3-yaml`, so `import yaml` works), `shellcheck`,
-  `actionlint`, `curl`, `unzip`/`zip`, `less`, `procps`.
+  `actionlint`, `hadolint`, `shfmt`, `sqlite3`, `curl`, `unzip`/`zip`, `less`,
+  `procps`.
+
+`ffmpeg` is deliberately absent: Debian's package pulls a ~500 MB codec tree and
+the static build is 80 MB alone. Install it when you actually run the e2e
+recording:
+
+```sh
+apt-get update && apt-get install -y --no-install-recommends ffmpeg
+```
 
 Everything else is baked at build time. The `Dockerfile` pins no versions:
 `versions.sh` resolves the latest upstream release of each tool (`gh`,
-opencode, Rust stable, actionlint, stylua, selene, lua-language-server, uv,
-ruff, basedpyright, Orca) and `build.sh` / CI pass them in as build
+opencode, Rust stable, actionlint, hadolint, stylua, selene, lua-language-server,
+uv, ruff, basedpyright, Orca) and `build.sh` / CI pass them in as build
 args. Orca's version is resolved too - not to bake it, but so the runtime
 download in `entrypoint.sh` targets a known release.
 
@@ -64,7 +75,8 @@ PIN_ORCA_VERSION=v1.4.278 ./build.sh
 ```
 
 The variables are `PIN_GH_VERSION`, `PIN_OPENCODE_VERSION`, `PIN_ORCA_VERSION`,
-`PIN_RUST_VERSION`, `PIN_ACTIONLINT_VERSION`, `PIN_STYLUA_VERSION`,
+`PIN_RUST_VERSION`, `PIN_ACTIONLINT_VERSION`, `PIN_HADOLINT_VERSION`,
+`PIN_STYLUA_VERSION`,
 `PIN_SELENE_VERSION`, `PIN_LUA_LS_VERSION`, `PIN_UV_VERSION`,
 `PIN_RUFF_VERSION`, `PIN_BASEDPYRIGHT_VERSION`.
 
