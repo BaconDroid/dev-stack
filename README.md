@@ -101,6 +101,7 @@ docker run -d --name dev-stack --init \
 
 ```sh
 docker run -d --name dev-stack --init \
+  -e ORCA_ENABLE=1 \
   -p 6768:6768 \
   -e ORCA_PAIRING_ADDRESS=<LAN-or-Tailscale-IP> \
   -e GIT_USER_NAME=you -e GIT_USER_EMAIL=you@example.com \
