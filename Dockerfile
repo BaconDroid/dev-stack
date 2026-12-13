@@ -118,7 +118,9 @@ RUN set -eux; \
     lua-language-server --version
 
 # Rust via rustup, latest stable. Baked into the image (not a volume): a container
-# recreate must keep cargo/rustc/rustfmt/clippy/rust-analyzer on PATH.
+# recreate must keep cargo/rustc/rustfmt/clippy/rust-analyzer on PATH. Only the
+# host target: rakuyomi runs Aidoku sources through `wasmi` (a native interpreter)
+# and its CI adds Android/macOS targets, never wasm32 - those206 MB stayed out.
 RUN set -eux; \
     : "${RUST_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
@@ -127,8 +129,7 @@ RUN set -eux; \
         --profile minimal \
         -c rustfmt -c clippy -c rust-analyzer; \
     /root/.cargo/bin/rustc --version; \
-    /root/.cargo/bin/cargo --version; \
-    /root/.cargo/bin/rustup target add wasm32-unknown-unknown wasm32-wasip1
+    /root/.cargo/bin/cargo --version
 ENV PATH="/root/.cargo/bin:${PATH}"
 
 # GitHub CLI from its release tarball (version from versions.sh). No glab: the

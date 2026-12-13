@@ -126,8 +126,6 @@ jobs:
           git-lfs cmake fish zsh sqlite3 shfmt yq shellcheck
           actionlint hadolint ruff stylua selene lua-language-server uv
           basedpyright'
-      - name: rust wasm targets are installed
-        run: docker run --rm --entrypoint sh dev-stack:ci -c 'rustup target list --installed | grep -q wasm32-wasip1'
 
       # These were removed on purpose: no go.mod and no GitLab remote anywhere in
       # the workspace, no [tool.poetry], no SQL project, and gdb had no caller.
