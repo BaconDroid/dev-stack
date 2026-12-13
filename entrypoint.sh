@@ -93,20 +93,6 @@ if [ -n "${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ]; then
     gh auth setup-git 2>/dev/null || true
 fi
 
-# Same for glab. The container has no OS keyring, hence --insecure-storage.
-# GITLAB_HOST selects a self-managed instance (default gitlab.com). glab 1.120
-# has no git credential helper of its own, so HTTPS clones use a helper that
-# reads GITLAB_TOKEN from the environment at call time (the token is not
-# written to .gitconfig).
-if [ -n "${GITLAB_TOKEN:-}" ]; then
-    gitlab_host="${GITLAB_HOST:-gitlab.com}"
-    printf '%s' "${GITLAB_TOKEN}" | glab auth login --stdin \
-        --hostname "${gitlab_host}" --insecure-storage >/dev/null 2>&1 \
-        || echo "dev-stack: glab auth login failed for ${gitlab_host}" >&2
-    git config --global "credential.https://${gitlab_host}.helper" \
-        '!f() { test "$1" = get && printf "username=oauth2\npassword=%s\n" "$GITLAB_TOKEN"; }; f'
-fi
-
 # Optional headless opencode server, for direct TUI/web attach on its own port.
 if [ -n "${OPENCODE_SERVE_PORT:-}" ]; then
     opencode serve --port "${OPENCODE_SERVE_PORT}" --hostname 0.0.0.0 >/var/log/opencode-serve.log 2>&1 &

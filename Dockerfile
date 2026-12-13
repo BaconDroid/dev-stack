@@ -1,7 +1,7 @@
 # dev-stack - dev tooling for coding agents.
 #
 # One Debian-stable image that ships the agent CLIs it spawns in worktrees:
-# opencode, git, gh, glab - plus the language toolchains those agents work in.
+# opencode, git, gh - plus the language toolchains those agents work in.
 # Orca is NOT baked in: set ORCA_ENABLE=1 and the entrypoint downloads it (with
 # the Electron runtime libs it needs) at first start, so the image stays ~1 GB
 # smaller for the common case.
@@ -15,7 +15,6 @@ FROM debian:13-slim
 # arg it consumes (`: "${X:?...}"`), so an opencode bump rebuilds the opencode
 # layer only and a bare `docker build .` fails with a clear message.
 ARG GH_VERSION
-ARG GLAB_VERSION
 ARG OPENCODE_VERSION
 ARG ORCA_VERSION
 ARG RUST_VERSION
@@ -26,7 +25,6 @@ ARG LUA_LS_VERSION
 ARG UV_VERSION
 ARG RUFF_VERSION
 ARG BASEDPYRIGHT_VERSION
-ARG SQLFLUFF_VERSION
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
@@ -67,7 +65,7 @@ RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
       build-essential pkg-config libfontconfig1-dev libfreetype6-dev \
-      python3 python3-venv python3-pip python3-poetry \
+      python3 python3-venv python3-pip \
       luajit lua5.1 liblua5.1-0-dev luarocks; \
     luarocks install luacheck; \
     luarocks install busted; \
@@ -75,24 +73,22 @@ RUN set -eux; \
     grep -q '/usr/bin/luajit' /usr/local/bin/busted; \
     rm -rf /var/lib/apt/lists/*; \
     cc --version; \
-    poetry --version; \
     luacheck --version; \
     luajit -v; \
     busted --version
 
-# Remaining declared tools: git-lfs, cmake, fish, zsh, gdb. No Go: nothing in the
+# Remaining declared tools: git-lfs, cmake, fish, zsh. No Go: nothing in the
 # workspace builds Go (the only Go consumer was golangci-lint), and `snip`/`ccsn`
 # ship as prebuilt binaries.
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-      git-lfs cmake fish zsh gdb; \
+      git-lfs cmake fish zsh; \
     rm -rf /var/lib/apt/lists/*; \
     git lfs version; \
     cmake --version; \
     fish --version; \
-    zsh --version; \
-    gdb --version
+    zsh --version
 
 # Lua companions (roadmap #1): stylua (format), selene (lint),
 # lua-language-server (LSP). Specs still run under LuaJIT (see above).
@@ -131,22 +127,18 @@ RUN set -eux; \
     /root/.cargo/bin/cargo --version
 ENV PATH="/root/.cargo/bin:${PATH}"
 
-# GitHub CLI + GitLab CLI from their release tarballs (version from versions.sh).
+# GitHub CLI from its release tarball (version from versions.sh). No glab: the
+# workspace has no GitLab remote and no .gitlab-ci.yml anywhere.
 RUN set -eux; \
-    : "${GH_VERSION:?empty build arg; run ./build.sh, which resolves versions}" \
-      "${GLAB_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
+    : "${GH_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
     curl -fsSL -o /tmp/gh.tar.gz \
       "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_amd64.tar.gz"; \
     tar -xzf /tmp/gh.tar.gz -C /tmp; \
     install -m 0755 "/tmp/gh_${GH_VERSION}_linux_amd64/bin/gh" /usr/local/bin/gh; \
-    curl -fsSL -o /tmp/glab.tar.gz \
-      "https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/glab_${GLAB_VERSION}_linux_amd64.tar.gz"; \
-    tar -xzf /tmp/glab.tar.gz -C /tmp bin/glab; \
-    install -m 0755 /tmp/bin/glab /usr/local/bin/glab; \
-    rm -rf /tmp/gh.tar.gz /tmp/glab.tar.gz "/tmp/gh_${GH_VERSION}_linux_amd64" /tmp/bin
+    rm -rf /tmp/gh.tar.gz "/tmp/gh_${GH_VERSION}_linux_amd64"
 
 # actionlint: GitHub Actions workflow validation (not packaged in Debian), from
-# its GitHub release like gh/glab.
+# its GitHub release like gh.
 RUN set -eux; \
     : "${ACTIONLINT_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
     curl -fsSL -o /tmp/actionlint.tar.gz \
@@ -173,7 +165,7 @@ RUN set -eux; \
     curl -fsSL https://bun.sh/install | bash; \
     /root/.bun/bin/bun --version
 
-# uv + Python tools (roadmap #1): ruff (lint/format) and sqlfluff (SQL).
+# uv + ruff (roadmap #1): Python lint/format. No sqlfluff: no SQL project in the
 # uv comes from its release tarball so its version is pinned like every other
 # tool; UV_TOOL_BIN_DIR points the tool shims at /usr/local/bin so nothing depends
 # on ~/.local/bin being on PATH. basedpyright goes through npm instead of uv: the
@@ -189,13 +181,10 @@ RUN set -eux; \
     uv --version
 
 RUN set -eux; \
-    : "${RUFF_VERSION:?empty build arg; run ./build.sh, which resolves versions}" \
-      "${SQLFLUFF_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
+    : "${RUFF_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
     env UV_TOOL_BIN_DIR=/usr/local/bin UV_NO_CACHE=1 uv tool install --python python3 "ruff==${RUFF_VERSION}"; \
-    env UV_TOOL_BIN_DIR=/usr/local/bin UV_NO_CACHE=1 uv tool install --python python3 "sqlfluff==${SQLFLUFF_VERSION}"; \
     rm -rf /root/.cache/uv; \
-    ruff --version; \
-    sqlfluff --version
+    ruff --version
 
 # opencode CLI. The official installer lands in /root/.opencode/bin, which is on
 # PATH above and is one of the install dirs Orca scans for agents.

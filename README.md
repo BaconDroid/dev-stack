@@ -7,25 +7,25 @@ Docker image bundling dev tooling for coding agents, on **Debian stable**:
   (273 MB AppImage + 255 MB Electron stack). Set `ORCA_ENABLE=1` and it is
   downloaded on first start.
 - **[opencode](https://opencode.ai)** CLI.
-- `git`, `git-lfs`, **GitHub CLI** (`gh`), **GitLab CLI** (`glab`).
+- `git`, `git-lfs`, **GitHub CLI** (`gh`).
 - **Node.js 22 LTS** + `npm`, and **bun** - JS runtimes and package managers.
 - **Language toolchains:** C (`gcc`/`make`/`pkg-config`, so `cargo check` /
   `cargo test` / `clippy` can link), Rust via rustup (latest stable `RUST_VERSION`:
   `cargo`, `rustc`, `rustfmt`, `clippy`, `rust-analyzer`),
-  Python 3 (`pip`, `venv`, `poetry`) + `uv` with `ruff`, `basedpyright` and
-  `sqlfluff`, Lua
+  Python 3 (`pip`, `venv`) + `uv` with `ruff` and
+  `basedpyright`, Lua
   (`luajit`, `luacheck` installed exactly as rakuyomi's CI does, `busted`
   running the plugin specs under LuaJIT, plus `stylua`, `selene` and
   `lua-language-server`).
-- `cmake`, `gdb`, `fish`, `zsh`.
+- `cmake`, `fish`, `zsh`.
 - `tmux`, `ripgrep` (`rg`), `fd-find`, `openssh-client` (git over SSH), `tzdata`,
   `jq`, `yq` (with `python3-yaml`, so `import yaml` works), `shellcheck`,
   `actionlint`, `curl`, `unzip`/`zip`, `less`, `procps`.
 
 Everything else is baked at build time. The `Dockerfile` pins no versions:
-`versions.sh` resolves the latest upstream release of each tool (`gh`, `glab`,
+`versions.sh` resolves the latest upstream release of each tool (`gh`,
 opencode, Rust stable, actionlint, stylua, selene, lua-language-server, uv,
-ruff, basedpyright, sqlfluff, Orca) and `build.sh` / CI pass them in as build
+ruff, basedpyright, Orca) and `build.sh` / CI pass them in as build
 args. Orca's version is resolved too - not to bake it, but so the runtime
 download in `entrypoint.sh` targets a known release.
 
@@ -63,11 +63,10 @@ To pin one tool for a single build, export `PIN_` plus its name:
 PIN_ORCA_VERSION=v1.4.278 ./build.sh
 ```
 
-The variables are `PIN_GH_VERSION`, `PIN_GLAB_VERSION`, `PIN_OPENCODE_VERSION`,
-`PIN_ORCA_VERSION`, `PIN_RUST_VERSION`, `PIN_ACTIONLINT_VERSION`,
-`PIN_STYLUA_VERSION`, `PIN_SELENE_VERSION`, `PIN_LUA_LS_VERSION`,
-`PIN_UV_VERSION`, `PIN_RUFF_VERSION`, `PIN_BASEDPYRIGHT_VERSION`,
-`PIN_SQLFLUFF_VERSION`.
+The variables are `PIN_GH_VERSION`, `PIN_OPENCODE_VERSION`, `PIN_ORCA_VERSION`,
+`PIN_RUST_VERSION`, `PIN_ACTIONLINT_VERSION`, `PIN_STYLUA_VERSION`,
+`PIN_SELENE_VERSION`, `PIN_LUA_LS_VERSION`, `PIN_UV_VERSION`,
+`PIN_RUFF_VERSION`, `PIN_BASEDPYRIGHT_VERSION`.
 
 ## Orca (optional)
 
@@ -106,7 +105,6 @@ docker run -d --name dev-stack --init \
   -e ORCA_PAIRING_ADDRESS=<LAN-or-Tailscale-IP> \
   -e GIT_USER_NAME=you -e GIT_USER_EMAIL=you@example.com \
   -e GITHUB_PERSONAL_ACCESS_TOKEN=... \
-  -e GITLAB_TOKEN=... \
   -e OPEN_DESIGN_API_KEY=... \
   -e QCODE_API_KEY=... \
   -e ALIBABA_TOKEN_PLAN_API_KEY=... \
@@ -124,14 +122,6 @@ docker run -d --name dev-stack --init \
   ```sh
   docker logs dev-stack | grep -i pairing
   ```
-
-## GitLab token (optional)
-
-Set `GITLAB_TOKEN` and the entrypoint logs `glab` in and adds a git credential
-helper for HTTPS clones. The host defaults to `gitlab.com`; set `GITLAB_HOST`
-for a self-managed instance. The token is stored in plaintext in glab's config
-because the container has no keyring; the git helper reads it from the
-environment and never writes it to `.gitconfig`.
 
 ## open-design API key (optional)
 
