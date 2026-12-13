@@ -18,6 +18,14 @@ ARG OPENCODE_VERSION
 ARG ORCA_VERSION
 ARG RUST_VERSION
 ARG GOLANGCI_LINT_VERSION
+ARG ACTIONLINT_VERSION
+ARG STYLUA_VERSION
+ARG SELENE_VERSION
+ARG LUA_LS_VERSION
+ARG UV_VERSION
+ARG RUFF_VERSION
+ARG BASEDPYRIGHT_VERSION
+ARG SQLFLUFF_VERSION
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
@@ -40,6 +48,16 @@ RUN set -eux; \
       libxcb-dri3-0 libxss1; \
     ln -sf /usr/bin/fdfind /usr/local/bin/fd; \
     rm -rf /var/lib/apt/lists/*
+
+# YAML + shell tooling (issue #9): yq pairs with jq and pulls python3-yaml, which
+# satisfies `import yaml` without touching pip (PEP 668 blocks system installs);
+# shellcheck covers the entrypoint and CI scripts.
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends yq shellcheck; \
+    rm -rf /var/lib/apt/lists/*; \
+    yq --version; \
+    shellcheck --version | head -1
 
 # Language toolchains. C is mandatory for cargo (its default linker is `cc`);
 # pkg-config + fontconfig/freetype headers mirror rakuyomi's CI so `cargo check`
@@ -75,6 +93,30 @@ RUN set -eux; \
     fish --version; \
     zsh --version; \
     gdb --version
+
+# Lua companions (roadmap #1): stylua (format), selene (lint),
+# lua-language-server (LSP). Specs still run under LuaJIT (see above).
+RUN set -eux; \
+    : "${STYLUA_VERSION:?empty build arg; run ./build.sh, which resolves versions}" \
+      "${SELENE_VERSION:?empty build arg; run ./build.sh, which resolves versions}" \
+      "${LUA_LS_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
+    curl -fsSL -o /tmp/stylua.zip \
+      "https://github.com/JohnnyMorganz/StyLua/releases/download/v${STYLUA_VERSION}/stylua-linux-x86_64.zip"; \
+    unzip -q /tmp/stylua.zip -d /tmp/stylua; \
+    install -m 0755 /tmp/stylua/stylua /usr/local/bin/stylua; \
+    curl -fsSL -o /tmp/selene.zip \
+      "https://github.com/Kampfkarren/selene/releases/download/${SELENE_VERSION}/selene-${SELENE_VERSION}-linux.zip"; \
+    unzip -q /tmp/selene.zip -d /tmp/selene; \
+    install -m 0755 /tmp/selene/selene /usr/local/bin/selene; \
+    curl -fsSL -o /tmp/luals.tar.gz \
+      "https://github.com/LuaLS/lua-language-server/releases/download/${LUA_LS_VERSION}/lua-language-server-${LUA_LS_VERSION}-linux-x64.tar.gz"; \
+    mkdir -p /opt/lua-language-server; \
+    tar -xzf /tmp/luals.tar.gz -C /opt/lua-language-server --strip-components=1; \
+    ln -sf /opt/lua-language-server/bin/lua-language-server /usr/local/bin/lua-language-server; \
+    rm -rf /tmp/stylua.zip /tmp/stylua /tmp/selene.zip /tmp/selene /tmp/luals.tar.gz; \
+    stylua --version; \
+    selene --version; \
+    lua-language-server --version
 
 # Rust via rustup, latest stable. Baked into the image (not a volume): a container
 # recreate must keep cargo/rustc/rustfmt/clippy/rust-analyzer on PATH.
@@ -113,6 +155,17 @@ RUN set -eux; \
     rm -rf /tmp/golangci.tar.gz "/tmp/golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64"; \
     golangci-lint --version
 
+# actionlint: GitHub Actions workflow validation (not packaged in Debian), from
+# its GitHub release like gh/glab/golangci-lint.
+RUN set -eux; \
+    : "${ACTIONLINT_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
+    curl -fsSL -o /tmp/actionlint.tar.gz \
+      "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"; \
+    tar -xzf /tmp/actionlint.tar.gz -C /tmp; \
+    install -m 0755 /tmp/actionlint /usr/local/bin/actionlint; \
+    rm -rf /tmp/actionlint.tar.gz /tmp/actionlint; \
+    actionlint --version
+
 # Node.js LTS (many agent tools depend on it).
 RUN set -eux; \
     curl -fsSL https://deb.nodesource.com/setup_22.x | bash -; \
@@ -127,6 +180,31 @@ RUN set -eux; \
 RUN set -eux; \
     curl -fsSL https://bun.sh/install | bash; \
     /root/.bun/bin/bun --version
+
+# uv + Python tools (roadmap #1): ruff (lint/format), basedpyright (types),
+# sqlfluff (SQL). uv comes from its release tarball so its version is pinned like
+# every other tool; UV_TOOL_BIN_DIR points the tool shims at /usr/local/bin so
+# nothing depends on ~/.local/bin being on PATH.
+RUN set -eux; \
+    : "${UV_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
+    curl -fsSL -o /tmp/uv.tar.gz \
+      "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz"; \
+    mkdir -p /tmp/uvbin; \
+    tar -xzf /tmp/uv.tar.gz -C /tmp/uvbin; \
+    find /tmp/uvbin -type f -name uv -exec install -m 0755 {} /usr/local/bin/uv \; ; \
+    rm -rf /tmp/uv.tar.gz /tmp/uvbin; \
+    uv --version
+
+RUN set -eux; \
+    : "${RUFF_VERSION:?empty build arg; run ./build.sh, which resolves versions}" \
+      "${BASEDPYRIGHT_VERSION:?empty build arg; run ./build.sh, which resolves versions}" \
+      "${SQLFLUFF_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
+    env UV_TOOL_BIN_DIR=/usr/local/bin uv tool install --python python3 "ruff==${RUFF_VERSION}"; \
+    env UV_TOOL_BIN_DIR=/usr/local/bin uv tool install --python python3 "basedpyright==${BASEDPYRIGHT_VERSION}"; \
+    env UV_TOOL_BIN_DIR=/usr/local/bin uv tool install --python python3 "sqlfluff==${SQLFLUFF_VERSION}"; \
+    ruff --version; \
+    basedpyright --version; \
+    sqlfluff --version
 
 # opencode CLI. The official installer lands in /root/.opencode/bin, which is on
 # PATH above and is one of the install dirs Orca scans for agents.

@@ -10,17 +10,21 @@ Docker image bundling dev tooling for coding agents, on **Debian stable**:
 - **Language toolchains:** C (`gcc`/`make`/`pkg-config`, so `cargo check` /
   `cargo test` / `clippy` can link), Rust via rustup (latest stable `RUST_VERSION`:
   `cargo`, `rustc`, `rustfmt`, `clippy`, `rust-analyzer`), Go + `golangci-lint`,
-  Python 3 (`pip`, `venv`, `poetry`), Lua
-  (`luajit`, `luacheck` installed exactly as rakuyomi's CI does, and `busted`
-  running the plugin specs under LuaJIT).
+  Python 3 (`pip`, `venv`, `poetry`) + `uv` with `ruff`, `basedpyright` and
+  `sqlfluff`, Lua
+  (`luajit`, `luacheck` installed exactly as rakuyomi's CI does, `busted`
+  running the plugin specs under LuaJIT, plus `stylua`, `selene` and
+  `lua-language-server`).
 - `cmake`, `gdb`, `fish`, `zsh`.
 - `tmux`, `ripgrep` (`rg`), `fd-find`, `openssh-client` (git over SSH), `tzdata`,
-  `jq`, `curl`, `unzip`/`zip`, `less`, `procps`.
+  `jq`, `yq` (with `python3-yaml`, so `import yaml` works), `shellcheck`,
+  `actionlint`, `curl`, `unzip`/`zip`, `less`, `procps`.
 
 Everything is baked at build time. The `Dockerfile` pins no versions: `versions.sh`
 resolves the latest upstream release of each tool (`gh`, `glab`, opencode, Orca,
-Rust stable, golangci-lint) and `build.sh` / CI pass them in as build args. Nothing
-is installed at runtime.
+Rust stable, golangci-lint, actionlint, stylua, selene, lua-language-server, uv,
+ruff, basedpyright, sqlfluff) and `build.sh` / CI pass them in as build args.
+Nothing is installed at runtime.
 
 ## Image
 
@@ -41,7 +45,10 @@ PIN_ORCA_VERSION=v1.4.278 ./build.sh
 ```
 
 The variables are `PIN_GH_VERSION`, `PIN_GLAB_VERSION`, `PIN_OPENCODE_VERSION`,
-`PIN_ORCA_VERSION`, `PIN_RUST_VERSION`, `PIN_GOLANGCI_LINT_VERSION`.
+`PIN_ORCA_VERSION`, `PIN_RUST_VERSION`, `PIN_GOLANGCI_LINT_VERSION`,
+`PIN_ACTIONLINT_VERSION`, `PIN_STYLUA_VERSION`, `PIN_SELENE_VERSION`,
+`PIN_LUA_LS_VERSION`, `PIN_UV_VERSION`, `PIN_RUFF_VERSION`,
+`PIN_BASEDPYRIGHT_VERSION`, `PIN_SQLFLUFF_VERSION`.
 
 ## Run
 

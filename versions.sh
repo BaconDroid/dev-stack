@@ -37,3 +37,17 @@ emit RUST_VERSION "$(
 )"
 
 emit GOLANGCI_LINT_VERSION "$(github_tag golangci/golangci-lint | sed 's/^v//')"
+
+pypi_version() {
+    curl -fsSL "https://pypi.org/pypi/$1/json" \
+        | grep -o '"version":"[^"]*"' | head -1 | cut -d'"' -f4
+}
+
+emit ACTIONLINT_VERSION "$(github_tag rhysd/actionlint | sed 's/^v//')"
+emit STYLUA_VERSION "$(github_tag JohnnyMorganz/StyLua | sed 's/^v//')"
+emit SELENE_VERSION "$(github_tag Kampfkarren/selene | sed 's/^v//')"
+emit LUA_LS_VERSION "$(github_tag LuaLS/lua-language-server | sed 's/^v//')"
+emit UV_VERSION "$(github_tag astral-sh/uv | sed 's/^v//')"
+emit RUFF_VERSION "$(github_tag astral-sh/ruff | sed 's/^v//')"
+emit BASEDPYRIGHT_VERSION "$(github_tag detachhead/basedpyright | sed 's/^v//')"
+emit SQLFLUFF_VERSION "$(pypi_version sqlfluff)"
