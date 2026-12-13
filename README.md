@@ -3,13 +3,15 @@
 Docker image bundling dev tooling for coding agents, on **Debian stable**:
 
 - **[Orca](https://github.com/stablyai/orca)** - headless agent development
-  environment (`orca serve`), which spawns the agent CLIs in git worktrees.
+  environment (`orca serve`). **Optional**: it is not baked into the image
+  (273 MB AppImage + 255 MB Electron stack). Set `ORCA_ENABLE=1` and it is
+  downloaded on first start.
 - **[opencode](https://opencode.ai)** CLI.
 - `git`, `git-lfs`, **GitHub CLI** (`gh`), **GitLab CLI** (`glab`).
 - **Node.js 22 LTS** + `npm`, and **bun** - JS runtimes and package managers.
 - **Language toolchains:** C (`gcc`/`make`/`pkg-config`, so `cargo check` /
   `cargo test` / `clippy` can link), Rust via rustup (latest stable `RUST_VERSION`:
-  `cargo`, `rustc`, `rustfmt`, `clippy`, `rust-analyzer`), Go + `golangci-lint`,
+  `cargo`, `rustc`, `rustfmt`, `clippy`, `rust-analyzer`),
   Python 3 (`pip`, `venv`, `poetry`) + `uv` with `ruff`, `basedpyright` and
   `sqlfluff`, Lua
   (`luajit`, `luacheck` installed exactly as rakuyomi's CI does, `busted`
@@ -20,11 +22,12 @@ Docker image bundling dev tooling for coding agents, on **Debian stable**:
   `jq`, `yq` (with `python3-yaml`, so `import yaml` works), `shellcheck`,
   `actionlint`, `curl`, `unzip`/`zip`, `less`, `procps`.
 
-Everything is baked at build time. The `Dockerfile` pins no versions: `versions.sh`
-resolves the latest upstream release of each tool (`gh`, `glab`, opencode, Orca,
-Rust stable, golangci-lint, actionlint, stylua, selene, lua-language-server, uv,
-ruff, basedpyright, sqlfluff) and `build.sh` / CI pass them in as build args.
-Nothing is installed at runtime.
+Everything else is baked at build time. The `Dockerfile` pins no versions:
+`versions.sh` resolves the latest upstream release of each tool (`gh`, `glab`,
+opencode, Rust stable, actionlint, stylua, selene, lua-language-server, uv,
+ruff, basedpyright, sqlfluff, Orca) and `build.sh` / CI pass them in as build
+args. Orca's version is resolved too - not to bake it, but so the runtime
+download in `entrypoint.sh` targets a known release.
 
 ## KOReader, its plugins, and rakuyomi
 
@@ -61,10 +64,38 @@ PIN_ORCA_VERSION=v1.4.278 ./build.sh
 ```
 
 The variables are `PIN_GH_VERSION`, `PIN_GLAB_VERSION`, `PIN_OPENCODE_VERSION`,
-`PIN_ORCA_VERSION`, `PIN_RUST_VERSION`, `PIN_GOLANGCI_LINT_VERSION`,
-`PIN_ACTIONLINT_VERSION`, `PIN_STYLUA_VERSION`, `PIN_SELENE_VERSION`,
-`PIN_LUA_LS_VERSION`, `PIN_UV_VERSION`, `PIN_RUFF_VERSION`,
-`PIN_BASEDPYRIGHT_VERSION`, `PIN_SQLFLUFF_VERSION`.
+`PIN_ORCA_VERSION`, `PIN_RUST_VERSION`, `PIN_ACTIONLINT_VERSION`,
+`PIN_STYLUA_VERSION`, `PIN_SELENE_VERSION`, `PIN_LUA_LS_VERSION`,
+`PIN_UV_VERSION`, `PIN_RUFF_VERSION`, `PIN_BASEDPYRIGHT_VERSION`,
+`PIN_SQLFLUFF_VERSION`.
+
+## Orca (optional)
+
+Orca is 273 MB of AppImage plus a 255 MB Electron/X11 stack, so it is not in
+the image. The entrypoint installs both on first start when `ORCA_ENABLE=1`,
+and does nothing otherwise:
+
+```sh
+docker run -d --name dev-stack --init \
+  -e ORCA_ENABLE=1 \
+  -e ORCA_PAIRING_ADDRESS=<LAN-or-Tailscale-IP> \
+  -p 6768:6768 \
+  -v devstack-orca-cache:/root/.cache/orca \
+  -v devstack-orca:/root/.config/orca \
+  -v devstack-orca-upper:/root/.config/Orca \
+  -v "$PWD":/workspace \
+  ghcr.io/bacondroid/dev-stack:latest
+```
+
+- With `ORCA_ENABLE` unset (or `0`) the container runs `sleep infinity`: it is
+  a normal dev container for `docker exec`, with no Orca and no download.
+- With `ORCA_ENABLE=1` the first start downloads the AppImage, `apt-get`
+  installs the Electron libraries, extracts the AppImage (no FUSE needed) and
+  serves as before. The two costs are paid once: `ORCA_CACHE_DIR`
+  (`/root/.cache/orca`, mount it) keeps the AppImage, the libraries are a
+  container-layer cost and come back on recreate.
+- `ORCA_VERSION` is baked into the image so the download targets the release
+  `versions.sh` resolved at build time; `PIN_ORCA_VERSION` overrides it.
 
 ## Run
 

@@ -1,8 +1,10 @@
 # dev-stack - dev tooling for coding agents.
 #
-# One Debian-stable image that runs the Orca headless runtime (`orca serve`) and
-# ships the agent CLIs it spawns in worktrees: opencode, git, gh, glab.
-# Nothing is installed at runtime; every tool is baked at its latest release.
+# One Debian-stable image that ships the agent CLIs it spawns in worktrees:
+# opencode, git, gh, glab - plus the language toolchains those agents work in.
+# Orca is NOT baked in: set ORCA_ENABLE=1 and the entrypoint downloads it (with
+# the Electron runtime libs it needs) at first start, so the image stays ~1 GB
+# smaller for the common case.
 #
 # Build:   ./build.sh            (resolves versions, then docker build)
 # Runtime: add `--init` (Orca must not be PID 1).
@@ -17,7 +19,6 @@ ARG GLAB_VERSION
 ARG OPENCODE_VERSION
 ARG ORCA_VERSION
 ARG RUST_VERSION
-ARG GOLANGCI_LINT_VERSION
 ARG ACTIONLINT_VERSION
 ARG STYLUA_VERSION
 ARG SELENE_VERSION
@@ -36,16 +37,14 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # The opencode installer (below) lands in /root/.opencode/bin; keep it first on PATH.
 ENV PATH="/root/.opencode/bin:${PATH}"
 
-# Electron + Xvfb runtime for Orca, plus git tooling.
+# Base tooling: git, search, shells, archives. The Electron/X11 stack Orca needs
+# is deliberately absent (see ORCA_ENABLE in entrypoint.sh) - it is installed at
+# runtime only when someone asks for Orca, saving ~255 MB in the default image.
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-      ca-certificates curl file jq tar xvfb git \
-      tmux ripgrep fd-find openssh-client tzdata unzip zip less procps \
-      libgtk-3-0t64 libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libgbm1 libasound2t64 \
-      libxtst6 libcups2t64 libdrm2 libxkbcommon0 libpango-1.0-0 libcairo2 libatspi2.0-0t64 \
-      libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libxrender1 libx11-xcb1 \
-      libxcb-dri3-0 libxss1; \
+      ca-certificates curl file jq tar git \
+      tmux ripgrep fd-find openssh-client tzdata unzip zip less procps; \
     ln -sf /usr/bin/fdfind /usr/local/bin/fd; \
     rm -rf /var/lib/apt/lists/*
 
@@ -81,14 +80,15 @@ RUN set -eux; \
     luajit -v; \
     busted --version
 
-# Remaining declared tools: git-lfs, Go, cmake, fish, zsh, gdb.
+# Remaining declared tools: git-lfs, cmake, fish, zsh, gdb. No Go: nothing in the
+# workspace builds Go (the only Go consumer was golangci-lint), and `snip`/`ccsn`
+# ship as prebuilt binaries.
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-      git-lfs golang-go cmake fish zsh gdb; \
+      git-lfs cmake fish zsh gdb; \
     rm -rf /var/lib/apt/lists/*; \
     git lfs version; \
-    go version; \
     cmake --version; \
     fish --version; \
     zsh --version; \
@@ -145,18 +145,8 @@ RUN set -eux; \
     install -m 0755 /tmp/bin/glab /usr/local/bin/glab; \
     rm -rf /tmp/gh.tar.gz /tmp/glab.tar.gz "/tmp/gh_${GH_VERSION}_linux_amd64" /tmp/bin
 
-# golangci-lint from its GitHub release (not packaged in Debian).
-RUN set -eux; \
-    : "${GOLANGCI_LINT_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
-    curl -fsSL -o /tmp/golangci.tar.gz \
-      "https://github.com/golangci/golangci-lint/releases/download/v${GOLANGCI_LINT_VERSION}/golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64.tar.gz"; \
-    tar -xzf /tmp/golangci.tar.gz -C /tmp; \
-    install -m 0755 "/tmp/golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64/golangci-lint" /usr/local/bin/golangci-lint; \
-    rm -rf /tmp/golangci.tar.gz "/tmp/golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64"; \
-    golangci-lint --version
-
 # actionlint: GitHub Actions workflow validation (not packaged in Debian), from
-# its GitHub release like gh/glab/golangci-lint.
+# its GitHub release like gh/glab.
 RUN set -eux; \
     : "${ACTIONLINT_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
     curl -fsSL -o /tmp/actionlint.tar.gz \
@@ -214,17 +204,9 @@ RUN set -eux; \
     curl -fsSL https://opencode.ai/v2/install | bash -s -- --version "${OPENCODE_VERSION}"; \
     opencode --version
 
-# Orca runtime: extract the AppImage so no FUSE device is needed in Docker.
-RUN set -eux; \
-    : "${ORCA_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
-    mkdir -p /opt/orca; \
-    curl -fL -o /opt/orca/orca-linux.AppImage \
-      "https://github.com/stablyai/orca/releases/download/${ORCA_VERSION}/orca-linux.AppImage"; \
-    chmod 0755 /opt/orca/orca-linux.AppImage; \
-    cd /opt/orca; \
-    ./orca-linux.AppImage --appimage-extract >/dev/null; \
-    rm -f /opt/orca/orca-linux.AppImage; \
-    chmod -R a+rX /opt/orca/squashfs-root
+# Orca is fetched at runtime (entrypoint.sh, ORCA_ENABLE=1): the AppImage is
+# 273 MB and drags the Electron/X11 stack with it, so neither is baked. Only the
+# version is recorded here so the runtime download is reproducible.
 
 # Login shells: Debian's /etc/profile rewrites PATH from scratch, which drops the
 # install dirs set above, so `opencode` is not found in an interactive `bash -l`

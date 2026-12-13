@@ -36,8 +36,6 @@ emit RUST_VERSION "$(
         | sed -n 's/^version = "\([0-9][0-9.]*\).*/\1/p'
 )"
 
-emit GOLANGCI_LINT_VERSION "$(github_tag golangci/golangci-lint | sed 's/^v//')"
-
 pypi_version() {
     curl -fsSL "https://pypi.org/pypi/$1/json" \
         | grep -o '"version":"[^"]*"' | head -1 | cut -d'"' -f4

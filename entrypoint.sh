@@ -112,6 +112,47 @@ if [ -n "${OPENCODE_SERVE_PORT:-}" ]; then
     opencode serve --port "${OPENCODE_SERVE_PORT}" --hostname 0.0.0.0 >/var/log/opencode-serve.log 2>&1 &
 fi
 
+# Orca is opt-in: ORCA_ENABLE=1 downloads the AppImage and its Electron stack on
+# first start; mount ORCA_CACHE_DIR on a volume to reuse the download.
+case "${ORCA_ENABLE:-0}" in
+    1|true|TRUE|yes|on) ;;
+    *)
+        echo "dev-stack: Orca disabled (ORCA_ENABLE=${ORCA_ENABLE:-0}); set ORCA_ENABLE=1 to install and run it" >&2
+        exec sleep infinity
+        ;;
+esac
+
+[ -n "${ORCA_VERSION:-}" ] || { echo "dev-stack: ORCA_VERSION is not set, cannot fetch Orca" >&2; exit 1; }
+
+set -- xvfb libgtk-3-0t64 libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libgbm1 libasound2t64 \
+    libxtst6 libcups2t64 libdrm2 libxkbcommon0 libpango-1.0-0 libcairo2 libatspi2.0-0t64 \
+    libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libxrender1 libx11-xcb1 \
+    libxcb-dri3-0 libxss1
+if ! dpkg -s libgtk-3-0t64 >/dev/null 2>&1; then
+    echo "dev-stack: installing the Orca runtime libraries" >&2
+    apt-get update
+    apt-get install -y --no-install-recommends "$@"
+    rm -rf /var/lib/apt/lists/*
+fi
+
+ORCA_CACHE="${ORCA_CACHE_DIR:-/root/.cache/orca}"
+ORCA_HOME="${ORCA_INSTALL_DIR:-/opt/orca}"
+APPIMAGE="${ORCA_CACHE}/orca-linux.AppImage"
+mkdir -p "${ORCA_CACHE}"
+if [ ! -x "${APPIMAGE}" ]; then
+    echo "dev-stack: downloading Orca ${ORCA_VERSION}" >&2
+    curl -fL -o "${APPIMAGE}.tmp" \
+        "https://github.com/stablyai/orca/releases/download/${ORCA_VERSION}/orca-linux.AppImage"
+    chmod 0755 "${APPIMAGE}.tmp"
+    mv "${APPIMAGE}.tmp" "${APPIMAGE}"
+fi
+if [ ! -x "${ORCA_HOME}/squashfs-root/AppRun" ]; then
+    echo "dev-stack: extracting Orca (no FUSE needed)" >&2
+    mkdir -p "${ORCA_HOME}"
+    (cd "${ORCA_HOME}" && "${APPIMAGE}" --appimage-extract >/dev/null)
+    chmod -R a+rX "${ORCA_HOME}/squashfs-root"
+fi
+
 # Orca's state dir is a volume (see README: /root/.config/orca, plus the
 # case-sensitive twin). Persisting it keeps the E2EE keypair, the runtime id and
 # the paired-device tokens across recreations - without it every new container
