@@ -69,7 +69,7 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends \
       build-essential pkg-config libfontconfig1-dev libfreetype6-dev \
       python3 python3-venv python3-pip python3-poetry \
-      luajit lua5.1 luarocks; \
+      luajit lua5.1 liblua5.1-0-dev luarocks; \
     luarocks install luacheck; \
     luarocks install busted; \
     sed -i 's|/usr/bin/lua5.1|/usr/bin/luajit|' /usr/local/bin/busted; \
@@ -111,7 +111,7 @@ RUN set -eux; \
     curl -fsSL -o /tmp/luals.tar.gz \
       "https://github.com/LuaLS/lua-language-server/releases/download/${LUA_LS_VERSION}/lua-language-server-${LUA_LS_VERSION}-linux-x64.tar.gz"; \
     mkdir -p /opt/lua-language-server; \
-    tar -xzf /tmp/luals.tar.gz -C /opt/lua-language-server --strip-components=1; \
+    tar -xzf /tmp/luals.tar.gz -C /opt/lua-language-server; \
     ln -sf /opt/lua-language-server/bin/lua-language-server /usr/local/bin/lua-language-server; \
     rm -rf /tmp/stylua.zip /tmp/stylua /tmp/selene.zip /tmp/selene /tmp/luals.tar.gz; \
     stylua --version; \
