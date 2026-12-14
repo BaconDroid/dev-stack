@@ -27,6 +27,8 @@ jobs:
 
       - name: Resolve tool versions
         id: versions
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           versions=$(sh ./versions.sh)
           printf '%s\n' "$versions"
@@ -79,6 +81,8 @@ jobs:
 
       - name: Resolve tool versions
         id: versions
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           versions=$(sh ./versions.sh)
           printf '%s\n' "$versions"

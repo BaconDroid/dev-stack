@@ -23,8 +23,19 @@ emit OPENCODE_VERSION "$(
         | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'
 )"
 
+# api.github.com is rate limited per IP, and CI runners share IPs, so the
+# unauthenticated call returned 403 and the whole build failed. Use the token CI
+# already has; fall back to the plain call for a local run.
+github_api() {
+    if [ -n "${GITHUB_TOKEN:-}" ]; then
+        curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" "$1"
+    else
+        curl -fsSL "$1"
+    fi
+}
+
 emit ORCA_VERSION "$(github_tag stablyai/orca)"
-emit AIDOKU_CLI_REV "$(curl -fsSL 'https://api.github.com/repos/Aidoku/aidoku-rs/commits?per_page=1' | grep -m1 '"sha"' | cut -d'"' -f4)"
+emit AIDOKU_CLI_REV "$(github_api 'https://api.github.com/repos/Aidoku/aidoku-rs/commits?per_page=1' | grep -m1 '"sha"' | cut -d'"' -f4)"
 
 emit RUST_VERSION "$(
     curl -fsSL https://static.rust-lang.org/dist/channel-rust-stable.toml \
