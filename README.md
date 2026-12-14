@@ -128,6 +128,22 @@ docker run -d --name dev-stack --init \
   ghcr.io/bacondroid/dev-stack:latest
 ```
 
+- **Secrets survive a recreate.** Two stores live on the mounted volume:
+  `auth.json` for the provider keys the entrypoint seeds, and
+  `dev-stack-secrets.json` for the ones opencode does not manage (GitHub token,
+  glab token and host, Gmail, the server password, the UniFi key). Both follow one
+  rule: **a non-empty environment value overwrites the stored entry, an empty or
+  missing one keeps it**. A blank template field therefore never erases a key.
+  Container environment is frozen at creation, so the entrypoint exports the
+  stored values before anything forks.
+- **SSH keeps the identity outside the container.** The host keys are mounted
+  read-only at `/host-ssh` and never copied; the container's own `~/.ssh` is a
+  writable volume holding `config` (one `IdentityFile` per key the host has) and
+  `known_hosts`. The two files survive a recreate, the key material never enters
+  the container's storage.
+- `docker exec dev-stack printenv NAME` is the only way to read a value back: the
+  entrypoint never prints one.
+
 - `--init` is **required**: Orca must not be PID 1.
 - `serve` listens on `6768` and prints a ready block on stdout with the pairing
   URL:

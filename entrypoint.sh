@@ -76,7 +76,70 @@ fi
 if [ -n "${CMD_API_KEY:-}" ]; then
     seed_provider_key commandcode CMD_API_KEY
 fi
-# `sh entrypoint.sh --seed-only` runs the credential seeding and stops: it exists
+# Secrets opencode does not manage (gh token, glab token, Gmail, the server
+# password) live in one JSON file beside auth.json. Non-empty environment wins
+# and rewrites the entry; empty or missing keeps what is stored, so a recreate
+# with blank template fields never loses a key.
+SECRETS_FILE="${XDG_DATA_HOME:-/root/.local/share}/opencode/dev-stack-secrets.json"
+SECRET_NAMES="GITHUB_PERSONAL_ACCESS_TOKEN GITLAB_TOKEN GITLAB_HOST GMAIL_APP_PASSWORD GMAIL_OAUTH_CLIENT_JSON OPENCODE_SERVER_PASSWORD ORCA_PAIRING_ADDRESS UNIFI_API_KEY OPENCODE_API_KEY CMD_API_KEY"
+
+seed_secret() {
+    env_name="$1"
+    value="$(printenv "${env_name}" 2>/dev/null || true)"
+    [ -n "${value}" ] || return 0
+    mkdir -p "$(dirname "${SECRETS_FILE}")"
+    if ! jq -e . "${SECRETS_FILE}" >/dev/null 2>&1; then
+        echo '{}' > "${SECRETS_FILE}"
+    fi
+    if jq --arg id "${env_name}" --arg var "${env_name}" \
+        '.[$id] = env[$var]' "${SECRETS_FILE}" > "${SECRETS_FILE}.tmp"; then
+        chmod 600 "${SECRETS_FILE}.tmp"
+        mv "${SECRETS_FILE}.tmp" "${SECRETS_FILE}"
+    else
+        rm -f "${SECRETS_FILE}.tmp"
+        echo "dev-stack: could not persist ${env_name}" >&2
+    fi
+}
+
+# Container environment is frozen at creation, so the stored values have to be
+# exported before anything forks, or only this shell would see them.
+restore_secret() {
+    env_name="$1"
+    [ -s "${SECRETS_FILE}" ] || return 0
+    [ -z "$(printenv "${env_name}" 2>/dev/null || true)" ] || return 0
+    stored="$(jq -r --arg k "${env_name}" '.[$k] // empty' "${SECRETS_FILE}" 2>/dev/null || true)"
+    [ -n "${stored}" ] || return 0
+    export "${env_name}=${stored}"
+}
+
+for secret_name in ${SECRET_NAMES}; do
+    seed_secret "${secret_name}"
+    restore_secret "${secret_name}"
+done
+
+# # SSH: the identity stays on the host, mounted read-only at /host-ssh, while the
+# container's own ~/.ssh is a writable volume, so known_hosts and config survive
+# a recreate and no private key is ever copied into the container's storage.
+if [ -d /host-ssh ]; then
+    mkdir -p /root/.ssh
+    chmod 700 /root/.ssh
+    if [ ! -f /root/.ssh/config ]; then
+        {
+            echo "Host *"
+            echo "    IdentitiesOnly yes"
+            for candidate in /host-ssh/id_ed25519 /host-ssh/oc /host-ssh/unraidbackup_id_ed25519; do
+                [ -f "${candidate}" ] && echo "    IdentityFile ${candidate}"
+            done
+        } > /root/.ssh/config
+        chmod 600 /root/.ssh/config
+    fi
+    if [ ! -f /root/.ssh/known_hosts ] && [ -f /host-ssh/known_hosts ]; then
+        cp /host-ssh/known_hosts /root/.ssh/known_hosts
+        chmod 600 /root/.ssh/known_hosts
+    fi
+fi
+
+# # `sh entrypoint.sh --seed-only` runs the credential seeding and stops: it exists
 # so the seeding above can be exercised without starting the runtime.
 if [ "${1:-}" = "--seed-only" ]; then
     exit 0
