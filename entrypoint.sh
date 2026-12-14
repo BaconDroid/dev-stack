@@ -202,19 +202,17 @@ if [ ! -x "${ORCA_HOME}/squashfs-root/AppRun" ]; then
     chmod -R a+rX "${ORCA_HOME}/squashfs-root"
 fi
 
-# Orca's state dir is a volume (see README: /root/.config/orca, plus the
-# case-sensitive twin). Persisting it keeps the E2EE keypair, the runtime id and
-# the paired-device tokens across recreations - without it every new container
-# is a new server identity and clients have to pair again.
+# Orca's state dir is a volume: persisting it keeps the E2EE keypair, the runtime
+# id and the paired-device tokens across recreations - without it every new
+# container is a new server identity and clients have to pair again.
 #
 # The flip side: transient runtime artifacts also survive the restart. A
 # SingletonLock, a unix socket and a pid file left behind by a killed process
 # make the next start wait on a dead endpoint, so drop them before serving.
 # Identity files (orca-e2ee-keypair.json, orca-devices.json, *.token) are never
 # touched here.
-for d in "${ORCA_CONFIG_DIR:-/root/.config/orca}" /root/.config/Orca; do
-    rm -f "$d"/Singleton* "$d"/o-*.sock "$d"/daemon/*.pid "$d"/daemon/*.sock 2>/dev/null || true
-done
+d="${ORCA_CONFIG_DIR:-/root/.config/orca}"
+rm -f "$d"/Singleton* "$d"/o-*.sock "$d"/daemon/*.pid "$d"/daemon/*.sock 2>/dev/null || true
 
 # Build the `serve` argv.
 set -- serve --port "${ORCA_PORT:-6768}"

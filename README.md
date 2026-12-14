@@ -323,9 +323,10 @@ password**: it carries the device token and the E2EE key. Never expose port
 `6768` to the public Internet; use LAN / Tailscale / WireGuard.
 
 Orca persists its state (device registry, E2EE keypair, projects, worktree
-metadata, terminal history) under `/root/.config/orca` **and**
-`/root/.config/Orca`. Both must be on a volume or the pairing is lost on
-recreate.
+metadata, terminal history) under `/root/.config/orca`. That directory must be on
+a volume or the pairing is lost on recreate. A `/root/.config/Orca` twin used to be
+mounted as well; measured 2026-12-14 it stayed empty (0 bytes) while the lowercase
+one held 480 MB, so the twin was removed rather than kept as dead weight.
 
 ## Notes
 
