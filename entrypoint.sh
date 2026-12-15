@@ -161,6 +161,47 @@ if [ -n "${OPENCODE_SERVE_PORT:-}" ]; then
     opencode serve --port "${OPENCODE_SERVE_PORT}" --hostname 0.0.0.0 >/var/log/opencode-serve.log 2>&1 &
 fi
 
+# opencode v2 authenticates from its own credential store, not from auth.json:
+# a key written to auth.json alone answers "missing_api_key". Push every stored
+# provider key into the store through the local API once the server answers.
+# The key goes in the JSON body read by the CLI, never on its own command line.
+sync_credential_store() {
+    [ -n "${OPENCODE_SERVE_PORT:-}" ] || return 0
+    auth_file="${XDG_DATA_HOME:-/root/.local/share}/opencode/auth.json"
+    [ -s "${auth_file}" ] || return 0
+
+    waited=0
+    while [ "$waited" -lt 30 ]; do
+        # /health answers unauthenticated; /api/* needs the server's own token.
+        if curl -sf -o /dev/null "http://127.0.0.1:${OPENCODE_SERVE_PORT}/health" 2>/dev/null; then
+            break
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+    [ "$waited" -lt 30 ] || { echo "dev-stack: opencode API not reachable, credential sync skipped" >&2; return 0; }
+
+    existing="$(opencode auth export 2>/dev/null | jq -r '.[].integrationID' 2>/dev/null | sort | tr '\n' ' ')"
+    for provider_id in $(jq -r 'keys[]' "${auth_file}" 2>/dev/null); do
+        key="$(jq -r --arg p "${provider_id}" '.[$p].key // empty' "${auth_file}")"
+        [ -n "${key}" ] || continue
+        case " ${existing} " in
+            *" ${provider_id} "*) continue ;;
+        esac
+        body="$(mktemp)"; chmod 600 "${body}"
+        jq -c -n --arg id "${provider_id}" --arg k "${key}" \
+            '{integrationID:$id, label:$id, value:{type:"key", key:$k}, activate:true}' > "${body}"
+        if opencode api post /api/credential --data "$(cat "${body}")" >/dev/null 2>&1; then
+            echo "dev-stack: registered ${provider_id} in the credential store" >&2
+        else
+            echo "dev-stack: could not register ${provider_id}" >&2
+        fi
+        rm -f "${body}"
+        unset key
+    done
+}
+sync_credential_store
+
 # Orca is opt-in: ORCA_ENABLE=1 downloads the AppImage and its Electron stack on
 # first start; mount ORCA_CACHE_DIR on a volume to reuse the download.
 case "${ORCA_ENABLE:-0}" in
