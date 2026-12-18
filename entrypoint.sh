@@ -76,12 +76,14 @@ fi
 if [ -n "${CMD_API_KEY:-}" ]; then
     seed_provider_key commandcode CMD_API_KEY
 fi
-# Secrets opencode does not manage (gh token, glab token, Gmail, the server
-# password) live in one JSON file beside auth.json. Non-empty environment wins
-# and rewrites the entry; empty or missing keeps what is stored, so a recreate
-# with blank template fields never loses a key.
+# Secrets opencode does not manage (gh token, Gmail, the server password) live in
+# one JSON file beside auth.json. Non-empty environment wins and rewrites the
+# entry; empty or missing keeps what is stored, so a recreate with blank template
+# fields never loses a key.
+# GITLAB_TOKEN/GITLAB_INSTANCE_URL: names opencode's gitlab provider reads.
+# GITLAB_HOST was never consumed by anything and is gone.
 SECRETS_FILE="${XDG_DATA_HOME:-/root/.local/share}/opencode/dev-stack-secrets.json"
-SECRET_NAMES="GITHUB_PERSONAL_ACCESS_TOKEN GITLAB_TOKEN GITLAB_HOST GMAIL_APP_PASSWORD GMAIL_OAUTH_CLIENT_JSON OPENCODE_SERVER_PASSWORD ORCA_PAIRING_ADDRESS UNIFI_API_KEY OPENCODE_API_KEY CMD_API_KEY"
+SECRET_NAMES="GITHUB_PERSONAL_ACCESS_TOKEN GITLAB_TOKEN GITLAB_INSTANCE_URL GMAIL_APP_PASSWORD GMAIL_OAUTH_CLIENT_JSON OPENCODE_SERVER_PASSWORD ORCA_PAIRING_ADDRESS UNIFI_API_KEY OPENCODE_API_KEY CMD_API_KEY"
 
 seed_secret() {
     env_name="$1"
@@ -202,6 +204,160 @@ sync_credential_store() {
 }
 sync_credential_store
 
+# Optional tooling, opt-in like ORCA_ENABLE. Everything that was once baked and
+# is not needed to sit in the image now lives here, in one group per reason, so
+# the lean image stays small without losing a capability outright. Each block is
+# idempotent: a second start finds the tool and does nothing.
+#   EXTRA_TOOLS=1           g++ cmake git-lfs gdb glab golang-go python3-poetry sqlfluff rsync pytest
+#                           + hadolint, golangci-lint, sqlx-cli, cross, cargo-deny, flamegraph,
+#                           mdbook-admonish, clang, mold, sshpass, mdbook, playwright + browsers
+#   EXTRA_TOOLS_SOURCES=1   Dart SDK (Mangayomi) + nix-bin + remaining LSPs
+is_on() {
+    case "$1" in
+        1|true|TRUE|yes|on) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+if is_on "${EXTRA_TOOLS:-0}"; then
+    set +e
+    (
+    rc=0
+    warn() { echo "dev-stack: $*" >&2; rc=1; }
+    if ! dpkg -s g++ cmake git-lfs gdb glab golang-go python3-poetry sqlfluff \
+        rsync python3-pytest clang mold sshpass mdbook libssl-dev \
+        >/dev/null 2>&1; then
+        echo "dev-stack: EXTRA_TOOLS=1, installing g++ cmake git-lfs gdb glab golang-go poetry sqlfluff rsync pytest clang mold sshpass mdbook libssl-dev" >&2
+        apt-get update || warn "apt-get update failed; continuing"
+        apt-get install -y --no-install-recommends \
+            g++ cmake git-lfs gdb glab golang-go python3-poetry sqlfluff \
+            rsync python3-pytest clang mold sshpass mdbook libssl-dev \
+            || warn "apt-get install failed; continuing"
+        rm -rf /var/lib/apt/lists/*
+        if [ ! -f /root/.sqlfluff ] && [ ! -f /root/.config/sqlfluff ]; then
+            printf '%s\n' '[sqlfluff]' 'dialect = tsql' > /root/.sqlfluff \
+                || warn "could not write ~/.sqlfluff; continuing"
+        fi
+    fi
+    if ! command -v golangci-lint >/dev/null 2>&1; then
+        echo "dev-stack: EXTRA_TOOLS=1, installing golangci-lint" >&2
+        env GOBIN=/usr/local/bin go install \
+            github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest \
+            || warn "golangci-lint go install failed; continuing"
+    fi
+    # hadolint is not packaged in Debian, so its release tag is resolved here
+    # instead of baked as a build arg: the image carries no version for a tool
+    # it does not ship.
+    if [ ! -x /usr/local/bin/hadolint ]; then
+        hadolint_tag="$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
+            https://github.com/hadolint/hadolint/releases/latest)" || hadolint_tag=""
+        case "${hadolint_tag##*/}" in
+            v*)
+                echo "dev-stack: fetching hadolint ${hadolint_tag##*/}" >&2
+                if curl -fsSL -o /usr/local/bin/hadolint \
+                    "https://github.com/hadolint/hadolint/releases/download/${hadolint_tag##*/}/hadolint-linux-x86_64"; then
+                    chmod 0755 /usr/local/bin/hadolint || warn "could not chmod hadolint; continuing"
+                else
+                    warn "hadolint download failed; continuing"
+                fi
+                ;;
+            *) warn "could not resolve the hadolint release tag; continuing" ;;
+        esac
+    fi
+    for crate in sqlx-cli cross cargo-deny flamegraph mdbook-admonish; do
+        case "$crate" in
+            sqlx-cli)      bin=sqlx ;;
+            flamegraph)    bin=cargo-flamegraph ;;
+            *)             bin=$crate ;;
+        esac
+        if ! command -v "$bin" >/dev/null 2>&1; then
+            echo "dev-stack: EXTRA_TOOLS=1, cargo install $crate" >&2
+            cargo install "$crate" || warn "cargo install $crate failed; continuing"
+        fi
+    done
+    if ! command -v playwright >/dev/null 2>&1; then
+        echo "dev-stack: EXTRA_TOOLS=1, installing Playwright" >&2
+        npm install -g playwright || warn "npm install -g playwright failed; continuing"
+        rm -rf /root/.npm /tmp/node-compile-cache
+    fi
+    if ! ls /root/.cache/ms-playwright/chromium-* >/dev/null 2>&1 \
+        || ! ls /root/.cache/ms-playwright/firefox-* >/dev/null 2>&1; then
+        echo "dev-stack: EXTRA_TOOLS=1, downloading Playwright browsers (chromium, firefox)" >&2
+        playwright install --with-deps chromium firefox \
+            || warn "playwright browser install failed; continuing"
+    fi
+    exit "$rc"
+    )
+    rc=$?
+    set -e
+    if [ "$rc" -ne 0 ]; then
+        echo "dev-stack: EXTRA_TOOLS=1 incomplete (rc=$rc); continuing without every optional tool" >&2
+    fi
+fi
+
+# Dart serves Mangayomi sources written in Dart. Not packaged in Debian, so the
+# SDK comes from its stable channel with the version resolved at install time.
+# nix serves rakuyomi's KOReader harness: tools/run-koreader-with-plugin.sh ends
+# in `nix run .#rakuyomi.koreader-with-plugin`. Its store lives on /nix, so mount
+# a volume there or every recreate re-realises the flake.
+if is_on "${EXTRA_TOOLS_SOURCES:-0}"; then
+    set +e
+    (
+    rc=0
+    warn() { echo "dev-stack: $*" >&2; rc=1; }
+    if [ ! -x /opt/dart-sdk/bin/dart ]; then
+        echo "dev-stack: EXTRA_TOOLS_SOURCES=1, installing the Dart SDK" >&2
+        mkdir -p /opt/dart-sdk || warn "could not create /opt/dart-sdk; continuing"
+        if curl -fsSL -o /tmp/dartsdk.zip \
+            https://storage.googleapis.com/dart-archive/channels/stable/release/latest/sdk/dartsdk-linux-x64-release.zip \
+            && unzip -q /tmp/dartsdk.zip -d /opt \
+            && rm -f /tmp/dartsdk.zip \
+            && ln -sf /opt/dart-sdk/bin/dart /usr/local/bin/dart; then
+            :
+        else
+            warn "Dart SDK install failed; continuing"
+        fi
+    fi
+    if ! command -v nix >/dev/null 2>&1; then
+        echo "dev-stack: EXTRA_TOOLS_SOURCES=1, installing nix" >&2
+        apt-get update || warn "apt-get update failed; continuing"
+        apt-get install -y --no-install-recommends nix-bin || warn "nix-bin install failed; continuing"
+        rm -rf /var/lib/apt/lists/*
+        mkdir -p /nix/store /nix/var/nix /etc/nix || warn "could not create nix dirs; continuing"
+        printf '%s\n' 'experimental-features = nix-command flakes' \
+            'sandbox = false' > /etc/nix/nix.conf || warn "could not write /etc/nix/nix.conf; continuing"
+    fi
+    if ! command -v bash-language-server >/dev/null 2>&1; then
+        echo "dev-stack: EXTRA_TOOLS_SOURCES=1, installing the missing LSPs" >&2
+        npm install -g bash-language-server yaml-language-server \
+            dockerfile-language-server-nodejs || warn "LSP npm install failed; continuing"
+        rm -rf /root/.npm /tmp/node-compile-cache
+    fi
+    if [ ! -x /usr/local/bin/marksman ]; then
+        echo "dev-stack: EXTRA_TOOLS_SOURCES=1, fetching marksman" >&2
+        marksman_tag="$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
+            https://github.com/artempyanykh/marksman/releases/latest)" || marksman_tag=""
+        case "${marksman_tag##*/}" in
+            [0-9]*)
+                if curl -fsSL -o /usr/local/bin/marksman \
+                    "https://github.com/artempyanykh/marksman/releases/download/${marksman_tag##*/}/marksman-linux-x64"; then
+                    chmod 0755 /usr/local/bin/marksman || warn "could not chmod marksman; continuing"
+                else
+                    warn "marksman download failed; continuing"
+                fi
+                ;;
+            *) warn "could not resolve the marksman release tag; continuing" ;;
+        esac
+    fi
+    exit "$rc"
+    )
+    rc=$?
+    set -e
+    if [ "$rc" -ne 0 ]; then
+        echo "dev-stack: EXTRA_TOOLS_SOURCES=1 incomplete (rc=$rc); continuing without every optional tool" >&2
+    fi
+fi
+
 # Orca is opt-in: ORCA_ENABLE=1 downloads the AppImage and its Electron stack on
 # first start; mount ORCA_CACHE_DIR on a volume to reuse the download.
 case "${ORCA_ENABLE:-0}" in
@@ -214,11 +370,12 @@ esac
 
 [ -n "${ORCA_VERSION:-}" ] || { echo "dev-stack: ORCA_VERSION is not set, cannot fetch Orca" >&2; exit 1; }
 
-set -- xvfb libgtk-3-0t64 libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libgbm1 libasound2t64 \
+set -- xvfb fluxbox ffmpeg \
+    libgtk-3-0t64 libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libgbm1 libasound2t64 \
     libxtst6 libcups2t64 libdrm2 libxkbcommon0 libpango-1.0-0 libcairo2 libatspi2.0-0t64 \
     libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libxrender1 libx11-xcb1 \
     libxcb-dri3-0 libxss1
-if ! dpkg -s libgtk-3-0t64 >/dev/null 2>&1; then
+if ! dpkg -s "$@" >/dev/null 2>&1; then
     echo "dev-stack: installing the Orca runtime libraries" >&2
     apt-get update
     apt-get install -y --no-install-recommends "$@"
@@ -265,4 +422,4 @@ if [ "$(id -u)" = "0" ]; then
     set -- --no-sandbox "$@"
 fi
 
-exec /opt/orca/squashfs-root/AppRun "$@"
+exec "${ORCA_HOME}/squashfs-root/AppRun" "$@"

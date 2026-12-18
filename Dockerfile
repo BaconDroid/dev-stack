@@ -20,7 +20,6 @@ ARG ORCA_VERSION
 ARG RUST_VERSION
 ARG ACTIONLINT_VERSION
 ARG AIDOKU_CLI_REV
-ARG HADOLINT_VERSION
 ARG STYLUA_VERSION
 ARG SELENE_VERSION
 ARG LUA_LS_VERSION
@@ -66,7 +65,8 @@ RUN set -eux; \
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-      build-essential pkg-config libfontconfig1-dev libfreetype6-dev \
+      gcc make libc6-dev dpkg-dev pkg-config \
+      libfontconfig1-dev libfreetype6-dev \
       python3 python3-venv python3-pip \
       luajit lua5.1 liblua5.1-0-dev luarocks; \
     luarocks install luacheck; \
@@ -79,20 +79,23 @@ RUN set -eux; \
     luajit -v; \
     busted --version
 
-# Remaining declared tools: git-lfs, cmake, fish, zsh, sqlite3, shfmt.
+# Remaining declared tools: fish, zsh, sqlite3, shfmt.
+# git-lfs and cmake are NOT baked: neither is used by the workspace (no
+# .gitattributes with filter=lfs, no crate depends on the `cmake` crate in
+# aidoku-cli's tree), and both are opt-in at runtime - EXTRA_TOOLS=1 in
+# entrypoint.sh installs them on first start.
 # xvfb/fluxbox (332 MB of X server dependencies) and ffmpeg (511 MB) stay out:
 # rakuyomi's e2e script needs them, but only when it runs - see README for the
 # on-demand lines. No Go either: nothing in the workspace builds it.
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-      git-lfs cmake fish zsh sqlite3 shfmt; \
+      fish zsh sqlite3 shfmt; \
     rm -rf /var/lib/apt/lists/*; \
-    git lfs version; \
-    cmake --version; \
     fish --version; \
     zsh --version; \
-    command -v sqlite3 shfmt
+    command -v sqlite3; \
+    command -v shfmt
 
 # Lua companions (roadmap #1): stylua (format), selene (lint),
 # lua-language-server (LSP). Specs still run under LuaJIT (see above).
@@ -170,14 +173,6 @@ RUN set -eux; \
     rm -rf /tmp/actionlint.tar.gz /tmp/actionlint; \
     actionlint --version
 
-# hadolint: Dockerfile lint (not packaged in Debian), same pattern.
-RUN set -eux; \
-    : "${HADOLINT_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
-    curl -fsSL -o /usr/local/bin/hadolint \
-      "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"; \
-    chmod 0755 /usr/local/bin/hadolint; \
-    hadolint --version
-
 # Node.js LTS (many agent tools depend on it). No global @biomejs/biome: the
 # only project with a biome.json carries its own copy in devDependencies.
 RUN set -eux; \
@@ -188,28 +183,35 @@ RUN set -eux; \
     npm --version; \
     npm install -g typescript typescript-language-server prettier \
       "basedpyright@${BASEDPYRIGHT_VERSION}"; \
+    corepack enable; \
+    rm -rf /root/.npm /tmp/node-compile-cache; \
     basedpyright --version
 
 # bun (fast JS runtime / package manager). The installer lands in /root/.bun/bin,
 # which is on PATH above.
 RUN set -eux; \
     curl -fsSL https://bun.sh/install | bash; \
-    /root/.bun/bin/bun --version
+    /root/.bun/bin/bun --version; \
+    rm -rf /root/.bun/install/cache /tmp/bun-*.zip /tmp/.bun-*.so
 
 # uv + ruff (roadmap #1): Python lint/format. No sqlfluff: no SQL project in the
+# workspace. glab (no GitLab remote), poetry (no pyproject) and gdb (no caller)
+# were dropped for their own reasons, not this one.
 # uv comes from its release tarball so its version is pinned like every other
 # tool; UV_TOOL_BIN_DIR points the tool shims at /usr/local/bin so nothing depends
 # on ~/.local/bin being on PATH. basedpyright goes through npm instead of uv: the
-# npm package is 27 MB against274 MB for the uv tool, which bundles its own Node.
+# npm package is 27 MB against 274 MB for the uv tool, which bundles its own Node.
 RUN set -eux; \
     : "${UV_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \
     curl -fsSL -o /tmp/uv.tar.gz \
       "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz"; \
     mkdir -p /tmp/uvbin; \
     tar -xzf /tmp/uv.tar.gz -C /tmp/uvbin; \
-    find /tmp/uvbin -type f -name uv -exec install -m 0755 {} /usr/local/bin/uv \; ; \
+    find /tmp/uvbin -type f \( -name uv -o -name uvx \) \
+      -exec install -m 0755 {} /usr/local/bin/ \; ; \
     rm -rf /tmp/uv.tar.gz /tmp/uvbin; \
-    uv --version
+    uv --version; \
+    uvx --version
 
 RUN set -eux; \
     : "${RUFF_VERSION:?empty build arg; run ./build.sh, which resolves versions}"; \

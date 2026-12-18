@@ -8,7 +8,10 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: "0 9 * * *"
+    # 08:30 and 16:30 EST, expressed in UTC (EST is UTC-5). A fixed UTC cron
+    # drifts to 09:30/17:30 EDT in summer, which is the accepted trade-off for
+    # not carrying a DST shim.
+    - cron: "30 13,21 * * *"
 
 env:
   REGISTRY: ghcr.io
@@ -57,7 +60,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=sha,format=short,enable=${{ github.event_name != 'schedule' }}
             type=raw,value=latest,enable={{is_default_branch}}
-            type=schedule,pattern=nightly-{{date 'YYYYMMDD'}}
+            type=schedule,pattern=nightly-{{date 'YYYYMMDD-HHmm' tz='America/New_York'}}
 
       - name: Build and push
         uses: docker/build-push-action@v7
@@ -123,20 +126,29 @@ jobs:
           docker run --rm --entrypoint grep dev-stack:ci -q 'daemon/\*\.sock' /usr/local/bin/dev-stack-entrypoint
 
       # Declared toolchains must resolve without a login shell or a seeded PATH.
+      # One `command -v` per name: dash reports only its first argument's status, so
+      # a single call with all 24 names asserted `cc` and nothing else.
       - name: language toolchains resolve
         run: >
           timeout 60 docker run --rm --entrypoint sh dev-stack:ci -c
-          'command -v cc cargo rustfmt rust-analyzer luacheck busted
-          git-lfs cmake fish zsh sqlite3 shfmt yq shellcheck
-          actionlint hadolint ruff stylua selene lua-language-server uv
-          basedpyright aidoku'
+          'command -v cc && command -v cargo && command -v rustfmt &&
+          command -v rust-analyzer && command -v luacheck && command -v busted &&
+          command -v fish && command -v zsh && command -v sqlite3 &&
+          command -v shfmt && command -v yq && command -v shellcheck &&
+          command -v actionlint && command -v ruff && command -v stylua &&
+          command -v selene && command -v lua-language-server && command -v uv &&
+          command -v basedpyright && command -v aidoku && command -v tsc &&
+          command -v typescript-language-server && command -v prettier &&
+          command -v uvx'
 
       # These were removed on purpose: no go.mod and no GitLab remote anywhere in
       # the workspace, no [tool.poetry], no SQL project, and gdb had no caller.
+      # g++, cmake, git-lfs, golangci-lint and glab are the EXTRA_TOOLS set:
+      # absent from the lean image, installed at runtime from those flags.
       # The assertions keep a stale cache or an accidental package from reviving them.
       - name: cut tools stay out of the image
         run: |
-          for t in go golangci-lint glab poetry sqlfluff gdb; do
+          for t in go golangci-lint glab poetry sqlfluff gdb g++ cmake git-lfs hadolint; do
             docker run --rm --entrypoint sh dev-stack:ci -c "! command -v $t"
           done
 
