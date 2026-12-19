@@ -154,9 +154,7 @@ docker run -d --name dev-stack --init \
   -e ORCA_ENABLE=1 \
   -e ORCA_PAIRING_ADDRESS=<LAN-or-Tailscale-IP> \
   -p 6768:6768 \
-  -v devstack-orca-cache:/root/.cache/orca \
-  -v devstack-orca-install:/opt/orca \
-  -v devstack-orca:/root/.config/orca \
+  -v devstack-config:/root/.config \
   -v "$PWD":/workspace \
   ghcr.io/bacondroid/dev-stack:latest
 ```
@@ -166,10 +164,10 @@ docker run -d --name dev-stack --init \
 - With `ORCA_ENABLE=1` the first start downloads the AppImage, `apt-get`
   installs the Electron libraries, extracts the AppImage (no FUSE needed) and
   serves as before. Three separate costs, and they survive differently:
-  - `ORCA_CACHE_DIR` (`/root/.cache/orca`) keeps the 273 MB AppImage; mount it
-    and the download is paid once.
-  - `ORCA_INSTALL_DIR` (`/opt/orca`) holds the extracted AppImage; mount it and
-    the extraction is paid once.
+  - everything lives under `ORCA_CONFIG_DIR` (`/root/.config/orca`): state at
+    the top, the 273 MB AppImage in `cache/`, the extracted tree in `install/`.
+    Mount `/root/.config` (one volume covering opencode, Orca and snip) and all
+    three are paid once. `ORCA_CACHE_DIR` / `ORCA_INSTALL_DIR` still override.
   - The Electron libraries are an `apt-get` layer cost. They come back on every
     recreate unless the container is committed, so the first start after a
     recreate always runs `apt-get` again.
@@ -188,9 +186,8 @@ docker run -d --name dev-stack --init \
   -e OPEN_DESIGN_API_KEY=... \
   -e QCODE_API_KEY=... \
   -e ALIBABA_TOKEN_PLAN_API_KEY=... \
-  -v devstack-orca-install:/opt/orca \
-  -v devstack-orca:/root/.config/orca \
-  -v devstack-opencode:/root/.config/opencode \
+  -v devstack-config:/root/.config \
+  -v devstack-local:/root/.local \
   -v "$PWD":/workspace \
   ghcr.io/bacondroid/dev-stack:latest
 ```

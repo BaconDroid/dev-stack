@@ -31,7 +31,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
     LIBGL_ALWAYS_SOFTWARE=1 \
-    PATH=/root/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    PATH=/root/.bun/bin:/root/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 # The opencode installer (below) lands in /root/.opencode/bin; keep it first on PATH.
 ENV PATH="/root/.opencode/bin:${PATH}"
@@ -234,7 +234,7 @@ RUN set -eux; \
 # install dirs set above, so `opencode` is not found in an interactive `bash -l`
 # (Orca's remote terminals spawn login shells). Restore them for every shell.
 RUN printf '%s\n' \
-      'case ":$PATH:" in *":/root/.opencode/bin:"*) ;; *) PATH="/root/.opencode/bin:/root/.bun/bin:/root/.cargo/bin:$PATH" ;; esac' \
+      'case ":$PATH:" in *":/root/.opencode/bin:"*) ;; *) PATH="/root/.opencode/bin:/root/.bun/bin:/root/.cargo/bin:/root/go/bin:$PATH" ;; esac' \
       'export PATH' > /etc/profile.d/10-dev-stack-path.sh \
     && chmod 0644 /etc/profile.d/10-dev-stack-path.sh
 
@@ -246,7 +246,8 @@ RUN chmod 0755 /usr/local/bin/dev-stack-entrypoint
 # a version bump back on the cache path of the whole toolchain.
 ENV ORCA_VERSION=${ORCA_VERSION} \
     OPENCODE_VERSION=${OPENCODE_VERSION} \
-    AIDOKU_CLI_REV=${AIDOKU_CLI_REV}
+    AIDOKU_CLI_REV=${AIDOKU_CLI_REV} \
+    TZ=Canada/Eastern
 
 # orca serve (WebSocket 6768) and the optional headless opencode server (4096).
 EXPOSE 6768 4096

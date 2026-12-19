@@ -7,6 +7,12 @@ export LANG=C.UTF-8
 export LC_ALL=C.UTF-8
 export PATH="/root/.opencode/bin:${PATH}"
 
+# The overlay shipped on the config volume is picked up when OPENCODE_CONFIG is
+# unset, so the template carries no variable for it.
+if [ -z "${OPENCODE_CONFIG:-}" ] && [ -r /root/.config/opencode/opencode.unraid.json ]; then
+    export OPENCODE_CONFIG=/root/.config/opencode/opencode.unraid.json
+fi
+
 # A stale OPENCODE_CONFIG (file deleted, or a template pointing at a path that
 # never existed) makes every agent run fail on config load. Drop it with a
 # warning instead of starting in a broken state; the base config still applies.
@@ -313,7 +319,7 @@ if is_on "${EXTRA_TOOLS_SOURCES:-0}"; then
 fi
 
 # Orca is opt-in: ORCA_ENABLE=1 downloads the AppImage and its Electron stack on
-# first start; mount ORCA_CACHE_DIR on a volume to reuse the download.
+# first start; its state, cache and install live under ORCA_CONFIG_DIR.
 case "${ORCA_ENABLE:-0}" in
     1|true|TRUE|yes|on) ;;
     *)
@@ -336,8 +342,9 @@ if ! dpkg -s "$@" >/dev/null 2>&1; then
     rm -rf /var/lib/apt/lists/*
 fi
 
-ORCA_CACHE="${ORCA_CACHE_DIR:-/root/.cache/orca}"
-ORCA_HOME="${ORCA_INSTALL_DIR:-/opt/orca}"
+ORCA_CONFIG_DIR="${ORCA_CONFIG_DIR:-/root/.config/orca}"
+ORCA_CACHE="${ORCA_CACHE_DIR:-${ORCA_CONFIG_DIR}/cache}"
+ORCA_HOME="${ORCA_INSTALL_DIR:-${ORCA_CONFIG_DIR}/install}"
 APPIMAGE="${ORCA_CACHE}/orca-linux.AppImage"
 mkdir -p "${ORCA_CACHE}"
 if [ ! -x "${APPIMAGE}" ]; then
@@ -363,7 +370,7 @@ fi
 # make the next start wait on a dead endpoint, so drop them before serving.
 # Identity files (orca-e2ee-keypair.json, orca-devices.json, *.token) are never
 # touched here.
-d="${ORCA_CONFIG_DIR:-/root/.config/orca}"
+d="${ORCA_CONFIG_DIR}"
 rm -f "$d"/Singleton* "$d"/o-*.sock "$d"/daemon/*.pid "$d"/daemon/*.sock 2>/dev/null || true
 
 # Build the `serve` argv.
