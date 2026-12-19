@@ -88,6 +88,8 @@ To pin one tool for a single build, export `PIN_` plus its name:
 PIN_ORCA_VERSION=v1.4.278 ./build.sh
 ```
 
+`OPENCODE_VERSION` is pinned to `2.5.1` in `versions.sh` (the last release whose Web UI authenticates with the `opencode_session` cookie; 2.6.0 dropped the cookie and broke the remote UI with 401 bursts). `PIN_OPENCODE_VERSION` overrides it.
+
 The variables are `PIN_GH_VERSION`, `PIN_OPENCODE_VERSION`, `PIN_ORCA_VERSION`,
 `PIN_RUST_VERSION`, `PIN_ACTIONLINT_VERSION`,
 `PIN_STYLUA_VERSION`,

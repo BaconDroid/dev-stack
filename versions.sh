@@ -23,6 +23,11 @@ emit() {
 
 emit GH_VERSION "$(github_tag cli/cli | sed 's/^v//')"
 
+# Pinned to the last release whose Web UI authenticates with the
+# opencode_session cookie (2.6.0 dropped the cookie: --pin 2.5.1). Track the
+# upstream fix before lifting this; PIN_OPENCODE_VERSION overrides.
+export PIN_OPENCODE_VERSION="${PIN_OPENCODE_VERSION:-2.5.1}"
+
 emit OPENCODE_VERSION "$(
     curl_retry https://opencode.ai/update/api/latest/cli/npm \
         | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'
