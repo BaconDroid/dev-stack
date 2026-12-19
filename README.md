@@ -334,25 +334,16 @@ document a login flow until one is verified end to end.
 
 ## Gmail (optional)
 
-Two optional variables carry a Gmail credential. Neither is baked into the
-image: the entrypoint does not read them, the container simply inherits them
-from the environment, the same way as every other key on this page.
+One optional variable carries a Gmail credential. It is not baked into the
+image: the container inherits it from the environment, the same way as every
+other key on this page.
 
 `GMAIL_APP_PASSWORD` is an [app password](https://support.google.com/accounts/answer/185833)
 from <https://myaccount.google.com/apppasswords> (the account needs 2-Step
 Verification first). It authenticates SMTP and IMAP against `smtp.gmail.com`
 and `imap.gmail.com`, so a client in the container can send mail as the account
-and read its replies.
-
-`GMAIL_OAUTH_CLIENT_JSON` is the *contents* of an OAuth client JSON of type
-Desktop app, from <https://console.cloud.google.com/apis/credentials>, with the
-Gmail API enabled and the `gmail.readonly` scope. It reads mail and nothing
-more: it cannot send, delete or modify anything.
-
-They are alternatives, not a pair. An app password needs no Google Cloud
-project; the OAuth client does, but grants a read-only scope. Leave both empty
-to pass nothing through, and declare them as masked variables in whatever
-overlay starts the container.
+and read its replies. Leave it empty to pass nothing through, and declare it as
+a masked variable in whatever overlay starts the container.
 
 ## Remote terminals
 
