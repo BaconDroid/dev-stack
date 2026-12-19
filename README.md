@@ -106,7 +106,7 @@ still missing.
 
 | Variable | Installs | Cost |
 |---|---|---|
-| `EXTRA_TOOLS=1` | `g++`, `cmake`, `git-lfs`, `gdb`, `glab`, `golang-go` + `golangci-lint` (`go install`), `python3-poetry`, `sqlfluff` (+ a `~/.sqlfluff` seed with `dialect = tsql` if none exists), `rsync`, `pytest`, `clang`, `mold`, `sshpass`, `mdbook`, `libssl-dev` (needed by `sqlx-cli`'s `native-tls` feature), `sqlx-cli` + `cross` + `cargo-deny` + `flamegraph` + `mdbook-admonish` (cargo install) | ~274 MB apt download plus the cargo installs |
+| `EXTRA_TOOLS=1` | `g++`, `cmake`, `git-lfs`, `gdb`, `glab`, `golang-go` + `golangci-lint` (`go install`), `python3-poetry`, `sqlfluff` (+ a `~/.sqlfluff` seed with `dialect = tsql` if none exists), `rsync`, `pytest`, `sshpass`, `mdbook`, `libssl-dev` (needed by `sqlx-cli`'s `native-tls` feature), `sqlx-cli` + `cross` + `cargo-deny` + `flamegraph` + `mdbook-admonish` (cargo install) | ~274 MB apt download plus the cargo installs |
 | `EXTRA_TOOLS_SOURCES=1` | Dart SDK (official archive, version resolved at install), `nix-bin`, `bash-language-server`, `yaml-language-server`, `dockerfile-language-server-nodejs` | Dart ~255 MB download / ~715 MB unpacked, nix ~38 MB download, LSPs ~3.4 MB npm |
 
 They are opt-in rather than baked because the workspace does not need them at
@@ -117,8 +117,7 @@ dependency tree is `freetype-sys`, whose `cpp(true)` path is skipped while
 provider reads `GITLAB_TOKEN` from the environment directly.
 
 `EXTRA_TOOLS` also covers the tools only the other repositories call:
-`clang` and `mold` (rakuyomi's devenv linker), `sshpass` (its `remote-ssh`
-script), `mdbook` + `mdbook-admonish` (docs), `sqlx-cli` (`cargo sqlx prepare`),
+`sshpass` (rakuyomi's `remote-ssh` script), `mdbook` + `mdbook-admonish` (docs), `sqlx-cli` (`cargo sqlx prepare`),
 `cross` (build.yml), `cargo-deny` (test-checker's audit) and `flamegraph`. The
 cargo installs resolve at install time and compile on first start, so expect a
 few minutes the first time. Everything `EXTRA_TOOLS` installs lives in the

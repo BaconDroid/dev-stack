@@ -216,7 +216,7 @@ sync_credential_store
 # idempotent: a second start finds the tool and does nothing.
 #   EXTRA_TOOLS=1           g++ cmake git-lfs gdb glab golang-go python3-poetry sqlfluff rsync pytest
 #                           + golangci-lint, sqlx-cli, cross, cargo-deny, flamegraph,
-#                           mdbook-admonish, clang, mold, sshpass, mdbook
+#                           mdbook-admonish, sshpass, mdbook
 #   EXTRA_TOOLS_SOURCES=1   Dart SDK (Mangayomi) + nix-bin + remaining LSPs
 is_on() {
     case "$1" in
@@ -231,13 +231,13 @@ if is_on "${EXTRA_TOOLS:-0}"; then
     rc=0
     warn() { echo "dev-stack: $*" >&2; rc=1; }
     if ! dpkg -s g++ cmake git-lfs gdb glab golang-go python3-poetry sqlfluff \
-        rsync python3-pytest clang mold sshpass mdbook libssl-dev \
+        rsync python3-pytest sshpass mdbook libssl-dev \
         >/dev/null 2>&1; then
-        echo "dev-stack: EXTRA_TOOLS=1, installing g++ cmake git-lfs gdb glab golang-go poetry sqlfluff rsync pytest clang mold sshpass mdbook libssl-dev" >&2
+        echo "dev-stack: EXTRA_TOOLS=1, installing g++ cmake git-lfs gdb glab golang-go poetry sqlfluff rsync pytest sshpass mdbook libssl-dev" >&2
         apt-get update || warn "apt-get update failed; continuing"
         apt-get install -y --no-install-recommends \
             g++ cmake git-lfs gdb glab golang-go python3-poetry sqlfluff \
-            rsync python3-pytest clang mold sshpass mdbook libssl-dev \
+            rsync python3-pytest sshpass mdbook libssl-dev \
             || warn "apt-get install failed; continuing"
         rm -rf /var/lib/apt/lists/*
         if [ ! -f /root/.sqlfluff ] && [ ! -f /root/.config/sqlfluff ]; then
