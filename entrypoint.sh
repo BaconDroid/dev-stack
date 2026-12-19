@@ -210,7 +210,7 @@ sync_credential_store
 # idempotent: a second start finds the tool and does nothing.
 #   EXTRA_TOOLS=1           g++ cmake git-lfs gdb glab golang-go python3-poetry sqlfluff rsync pytest
 #                           + golangci-lint, sqlx-cli, cross, cargo-deny, flamegraph,
-#                           mdbook-admonish, clang, mold, sshpass, mdbook, playwright + browsers
+#                           mdbook-admonish, clang, mold, sshpass, mdbook
 #   EXTRA_TOOLS_SOURCES=1   Dart SDK (Mangayomi) + nix-bin + remaining LSPs
 is_on() {
     case "$1" in
@@ -256,17 +256,6 @@ if is_on "${EXTRA_TOOLS:-0}"; then
             cargo install "$crate" || warn "cargo install $crate failed; continuing"
         fi
     done
-    if ! command -v playwright >/dev/null 2>&1; then
-        echo "dev-stack: EXTRA_TOOLS=1, installing Playwright" >&2
-        npm install -g playwright || warn "npm install -g playwright failed; continuing"
-        rm -rf /root/.npm /tmp/node-compile-cache
-    fi
-    if ! ls /root/.cache/ms-playwright/chromium-* >/dev/null 2>&1 \
-        || ! ls /root/.cache/ms-playwright/firefox-* >/dev/null 2>&1; then
-        echo "dev-stack: EXTRA_TOOLS=1, downloading Playwright browsers (chromium, firefox)" >&2
-        playwright install --with-deps chromium firefox \
-            || warn "playwright browser install failed; continuing"
-    fi
     exit "$rc"
     )
     rc=$?
@@ -313,22 +302,6 @@ if is_on "${EXTRA_TOOLS_SOURCES:-0}"; then
         npm install -g bash-language-server yaml-language-server \
             dockerfile-language-server-nodejs || warn "LSP npm install failed; continuing"
         rm -rf /root/.npm /tmp/node-compile-cache
-    fi
-    if [ ! -x /usr/local/bin/marksman ]; then
-        echo "dev-stack: EXTRA_TOOLS_SOURCES=1, fetching marksman" >&2
-        marksman_tag="$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
-            https://github.com/artempyanykh/marksman/releases/latest)" || marksman_tag=""
-        case "${marksman_tag##*/}" in
-            [0-9]*)
-                if curl -fsSL -o /usr/local/bin/marksman \
-                    "https://github.com/artempyanykh/marksman/releases/download/${marksman_tag##*/}/marksman-linux-x64"; then
-                    chmod 0755 /usr/local/bin/marksman || warn "could not chmod marksman; continuing"
-                else
-                    warn "marksman download failed; continuing"
-                fi
-                ;;
-            *) warn "could not resolve the marksman release tag; continuing" ;;
-        esac
     fi
     exit "$rc"
     )

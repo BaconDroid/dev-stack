@@ -104,8 +104,8 @@ still missing.
 
 | Variable | Installs | Cost |
 |---|---|---|
-| `EXTRA_TOOLS=1` | `g++`, `cmake`, `git-lfs`, `gdb`, `glab`, `golang-go` + `golangci-lint` (`go install`), `python3-poetry`, `sqlfluff` (+ a `~/.sqlfluff` seed with `dialect = tsql` if none exists), `rsync`, `pytest`, `clang`, `mold`, `sshpass`, `mdbook`, `libssl-dev` (needed by `sqlx-cli`'s `native-tls` feature), `sqlx-cli` + `cross` + `cargo-deny` + `flamegraph` + `mdbook-admonish` (cargo install), and `playwright` + chromium/firefox browsers | ~274 MB apt download plus the cargo installs and the Playwright browsers (~hundreds of MB into `/root/.cache/ms-playwright`) |
-| `EXTRA_TOOLS_SOURCES=1` | Dart SDK (official archive, version resolved at install), `nix-bin`, `bash-language-server`, `yaml-language-server`, `dockerfile-language-server-nodejs`, `marksman` | Dart ~255 MB download / ~715 MB unpacked, nix ~38 MB download, LSPs ~3.4 MB npm + marksman ~22 MB |
+| `EXTRA_TOOLS=1` | `g++`, `cmake`, `git-lfs`, `gdb`, `glab`, `golang-go` + `golangci-lint` (`go install`), `python3-poetry`, `sqlfluff` (+ a `~/.sqlfluff` seed with `dialect = tsql` if none exists), `rsync`, `pytest`, `clang`, `mold`, `sshpass`, `mdbook`, `libssl-dev` (needed by `sqlx-cli`'s `native-tls` feature), `sqlx-cli` + `cross` + `cargo-deny` + `flamegraph` + `mdbook-admonish` (cargo install) | ~274 MB apt download plus the cargo installs |
+| `EXTRA_TOOLS_SOURCES=1` | Dart SDK (official archive, version resolved at install), `nix-bin`, `bash-language-server`, `yaml-language-server`, `dockerfile-language-server-nodejs` | Dart ~255 MB download / ~715 MB unpacked, nix ~38 MB download, LSPs ~3.4 MB npm |
 
 They are opt-in rather than baked because the workspace does not need them at
 rest: no crate reaches the `cmake` crate, no `.gitattributes` uses `filter=lfs`,
@@ -119,13 +119,10 @@ provider reads `GITLAB_TOKEN` from the environment directly.
 script), `mdbook` + `mdbook-admonish` (docs), `sqlx-cli` (`cargo sqlx prepare`),
 `cross` (build.yml), `cargo-deny` (test-checker's audit) and `flamegraph`. The
 cargo installs resolve at install time and compile on first start, so expect a
-few minutes the first time. Playwright is included too: `npm install -g
-playwright` then `playwright install --with-deps chromium firefox` writes the
-browsers to `/root/.cache/ms-playwright`; mount a volume there or every recreate
-re-downloads them. Everything else `EXTRA_TOOLS` installs lives in the container
-layer (`/usr/local/bin`, `/root/.cargo/bin`): recreates re-pay the cargo compile
-and the downloads. Only `/root/.cache/ms-playwright` and `/nix` get volumes in
-the Unraid template.
+few minutes the first time. Everything `EXTRA_TOOLS` installs lives in the
+container layer (`/usr/local/bin`, `/root/.cargo/bin`): recreates re-pay the
+cargo compile and the downloads. Only `/nix` gets a volume in the Unraid
+template.
 
 `EXTRA_TOOLS_SOURCES` covers rakuyomi's other source formats's tooling and its
 test harness, plus the LSPs the image does not bake. rakuyomi interprets every
@@ -136,7 +133,7 @@ written in Dart need the SDK. nix exists because
 `tools/run-koreader-with-plugin.sh` ends in `nix run`, and the image ships no
 nix: mount a volume on `/nix` or every recreate re-realises the flake. The LSPs
 (`bash-language-server`, `yaml-language-server`,
-`dockerfile-language-server-nodejs`, `marksman`) are the remaining ones the
+`dockerfile-language-server-nodejs`) are the remaining ones the
 roadmap lists; the baked set is `lua-language-server`,
 `typescript-language-server`, `basedpyright` and `rust-analyzer`.
 
