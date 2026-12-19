@@ -209,7 +209,7 @@ sync_credential_store
 # the lean image stays small without losing a capability outright. Each block is
 # idempotent: a second start finds the tool and does nothing.
 #   EXTRA_TOOLS=1           g++ cmake git-lfs gdb glab golang-go python3-poetry sqlfluff rsync pytest
-#                           + hadolint, golangci-lint, sqlx-cli, cross, cargo-deny, flamegraph,
+#                           + golangci-lint, sqlx-cli, cross, cargo-deny, flamegraph,
 #                           mdbook-admonish, clang, mold, sshpass, mdbook, playwright + browsers
 #   EXTRA_TOOLS_SOURCES=1   Dart SDK (Mangayomi) + nix-bin + remaining LSPs
 is_on() {
@@ -244,25 +244,6 @@ if is_on "${EXTRA_TOOLS:-0}"; then
         env GOBIN=/usr/local/bin go install \
             github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest \
             || warn "golangci-lint go install failed; continuing"
-    fi
-    # hadolint is not packaged in Debian, so its release tag is resolved here
-    # instead of baked as a build arg: the image carries no version for a tool
-    # it does not ship.
-    if [ ! -x /usr/local/bin/hadolint ]; then
-        hadolint_tag="$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
-            https://github.com/hadolint/hadolint/releases/latest)" || hadolint_tag=""
-        case "${hadolint_tag##*/}" in
-            v*)
-                echo "dev-stack: fetching hadolint ${hadolint_tag##*/}" >&2
-                if curl -fsSL -o /usr/local/bin/hadolint \
-                    "https://github.com/hadolint/hadolint/releases/download/${hadolint_tag##*/}/hadolint-linux-x86_64"; then
-                    chmod 0755 /usr/local/bin/hadolint || warn "could not chmod hadolint; continuing"
-                else
-                    warn "hadolint download failed; continuing"
-                fi
-                ;;
-            *) warn "could not resolve the hadolint release tag; continuing" ;;
-        esac
     fi
     for crate in sqlx-cli cross cargo-deny flamegraph mdbook-admonish; do
         case "$crate" in

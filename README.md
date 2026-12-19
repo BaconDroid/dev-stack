@@ -104,7 +104,7 @@ still missing.
 
 | Variable | Installs | Cost |
 |---|---|---|
-| `EXTRA_TOOLS=1` | `g++`, `cmake`, `git-lfs`, `gdb`, `glab`, `golang-go` + `golangci-lint` (`go install`), `python3-poetry`, `sqlfluff` (+ a `~/.sqlfluff` seed with `dialect = tsql` if none exists), `hadolint`, `rsync`, `pytest`, `clang`, `mold`, `sshpass`, `mdbook`, `libssl-dev` (needed by `sqlx-cli`'s `native-tls` feature), `sqlx-cli` + `cross` + `cargo-deny` + `flamegraph` + `mdbook-admonish` (cargo install), and `playwright` + chromium/firefox browsers | ~274 MB apt download plus the cargo installs and the Playwright browsers (~hundreds of MB into `/root/.cache/ms-playwright`) |
+| `EXTRA_TOOLS=1` | `g++`, `cmake`, `git-lfs`, `gdb`, `glab`, `golang-go` + `golangci-lint` (`go install`), `python3-poetry`, `sqlfluff` (+ a `~/.sqlfluff` seed with `dialect = tsql` if none exists), `rsync`, `pytest`, `clang`, `mold`, `sshpass`, `mdbook`, `libssl-dev` (needed by `sqlx-cli`'s `native-tls` feature), `sqlx-cli` + `cross` + `cargo-deny` + `flamegraph` + `mdbook-admonish` (cargo install), and `playwright` + chromium/firefox browsers | ~274 MB apt download plus the cargo installs and the Playwright browsers (~hundreds of MB into `/root/.cache/ms-playwright`) |
 | `EXTRA_TOOLS_SOURCES=1` | Dart SDK (official archive, version resolved at install), `nix-bin`, `bash-language-server`, `yaml-language-server`, `dockerfile-language-server-nodejs`, `marksman` | Dart ~255 MB download / ~715 MB unpacked, nix ~38 MB download, LSPs ~3.4 MB npm + marksman ~22 MB |
 
 They are opt-in rather than baked because the workspace does not need them at
