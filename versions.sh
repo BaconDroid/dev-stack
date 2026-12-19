@@ -3,8 +3,14 @@
 # build.sh and CI turn each line into a --build-arg. Export PIN_<NAME> to pin one.
 set -eu
 
+# Never let a stalled connection burn the CI job: curl's default connect
+# timeout is 300 s. Retry transient failures, fail fast per attempt.
+curl_retry() {
+    curl -fsSL --connect-timeout 10 --max-time 30 --retry 3 --retry-delay 2 "$@"
+}
+
 github_tag() {
-    url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
+    url=$(curl_retry -I -o /dev/null -w '%{url_effective}' \
         "https://github.com/$1/releases/latest")
     printf '%s' "${url##*/}"
 }
@@ -18,7 +24,7 @@ emit() {
 emit GH_VERSION "$(github_tag cli/cli | sed 's/^v//')"
 
 emit OPENCODE_VERSION "$(
-    curl -fsSL https://opencode.ai/update/api/latest/cli/npm \
+    curl_retry https://opencode.ai/update/api/latest/cli/npm \
         | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'
 )"
 
@@ -27,9 +33,9 @@ emit OPENCODE_VERSION "$(
 # already has; fall back to the plain call for a local run.
 github_api() {
     if [ -n "${GITHUB_TOKEN:-}" ]; then
-        curl -fsSL -H "Authorization: Bearer ${GITHUB_TOKEN}" "$1"
+        curl_retry -H "Authorization: Bearer ${GITHUB_TOKEN}" "$1"
     else
-        curl -fsSL "$1"
+        curl_retry "$1"
     fi
 }
 
@@ -37,7 +43,7 @@ emit ORCA_VERSION "$(github_tag stablyai/orca)"
 emit AIDOKU_CLI_REV "$(github_api 'https://api.github.com/repos/Aidoku/aidoku-rs/commits?per_page=1' | grep -m1 '"sha"' | cut -d'"' -f4)"
 
 emit RUST_VERSION "$(
-    curl -fsSL https://static.rust-lang.org/dist/channel-rust-stable.toml \
+    curl_retry https://static.rust-lang.org/dist/channel-rust-stable.toml \
         | awk '/^\[pkg\.rustc\]/{getline; print}' \
         | sed -n 's/^version = "\([0-9][0-9.]*\).*/\1/p'
 )"
