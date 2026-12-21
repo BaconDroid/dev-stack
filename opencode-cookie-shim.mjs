@@ -2,6 +2,7 @@ import http from "node:http"
 import net from "node:net"
 
 const listenPort = Number(process.env.OPENCODE_COOKIE_SHIM_PORT || process.env.OPENCODE_SERVE_PORT || 4096)
+const listenHost = process.env.OPENCODE_COOKIE_SHIM_HOST || "0.0.0.0"
 const upstreamPort = Number(process.env.OPENCODE_COOKIE_SHIM_UPSTREAM_PORT || 4097)
 const upstreamHost = process.env.OPENCODE_COOKIE_SHIM_UPSTREAM_HOST || "127.0.0.1"
 const COOKIE_MAX_AGE = 400 * 24 * 60 * 60
@@ -41,7 +42,7 @@ function upstreamHeaders(req, url) {
   if (token && !headers.authorization) {
     headers.authorization = `Basic ${Buffer.from(`opencode:${token}`).toString("base64")}`
   }
-  headers.host = `${upstreamHost}:${upstreamPort}`
+  headers.host = req.headers.host || `${upstreamHost}:${upstreamPort}`
   return headers
 }
 
@@ -53,7 +54,7 @@ const server = http.createServer(async (req, res) => {
   if (pairing && accept.includes("text/html") && req.method === "GET") {
     try {
       const redeem = await upstream(`/auth/connect/${pairing[1]}`, {
-        host: `${upstreamHost}:${upstreamPort}`,
+        host: req.headers.host || `${upstreamHost}:${upstreamPort}`,
         accept: "application/json",
       })
       if (redeem.status === 200) {
@@ -110,6 +111,6 @@ server.on("upgrade", (req, socket, head) => {
   socket.on("error", () => upstreamSocket.destroy())
 })
 
-server.listen(listenPort, "127.0.0.1", () => {
-  console.log(`opencode cookie shim on 127.0.0.1:${listenPort} -> ${upstreamHost}:${upstreamPort}`)
+server.listen(listenPort, listenHost, () => {
+  console.log(`opencode cookie shim on ${listenHost}:${listenPort} -> ${upstreamHost}:${upstreamPort}`)
 })
