@@ -240,6 +240,8 @@ RUN printf '%s\n' \
 
 COPY entrypoint.sh /usr/local/bin/dev-stack-entrypoint
 RUN chmod 0755 /usr/local/bin/dev-stack-entrypoint
+COPY opencode-cookie-shim.mjs /usr/local/bin/opencode-cookie-shim.mjs
+RUN chmod 0644 /usr/local/bin/opencode-cookie-shim.mjs
 
 # Exposed at runtime so a deployed container can be compared with its client.
 # Declared last: an ENV changes the config of every later RUN, which would put

@@ -166,7 +166,15 @@ fi
 
 # Optional headless opencode server, for direct TUI/web attach on its own port.
 if [ -n "${OPENCODE_SERVE_PORT:-}" ]; then
-    opencode serve --port "${OPENCODE_SERVE_PORT}" --hostname 0.0.0.0 >/var/log/opencode-serve.log 2>&1 &
+    if [ -n "${OPENCODE_COOKIE_SHIM_PORT:-}" ]; then
+        shim_upstream_port="${OPENCODE_COOKIE_SHIM_PORT}"
+        opencode serve --port "${shim_upstream_port}" --hostname 127.0.0.1 >/var/log/opencode-serve.log 2>&1 &
+        OPENCODE_COOKIE_SHIM_PORT="${OPENCODE_SERVE_PORT}" \
+            OPENCODE_COOKIE_SHIM_UPSTREAM_PORT="${shim_upstream_port}" \
+            node /usr/local/bin/opencode-cookie-shim.mjs >/var/log/opencode-cookie-shim.log 2>&1 &
+    else
+        opencode serve --port "${OPENCODE_SERVE_PORT}" --hostname 0.0.0.0 >/var/log/opencode-serve.log 2>&1 &
+    fi
 fi
 
 # opencode v2 authenticates from its own credential store, not from auth.json:

@@ -320,6 +320,14 @@ docker exec dev-stack sh -c 'jq -r "keys[]" ~/.local/share/opencode/auth.json'
 Set `OPENCODE_SERVE_PORT` (e.g. `4096`) and publish `-p 4096:4096` to also run a
 headless `opencode serve` alongside Orca, for direct TUI/web attach.
 
+`OPENCODE_VERSION` is pinned to `2.5.1` in `versions.sh`. To follow newer
+releases and still keep browser sessions on the 2.5.1 `opencode_session` cookie,
+set both `PIN_OPENCODE_VERSION` and `OPENCODE_COOKIE_SHIM_PORT` (e.g. `4097`):
+the server then listens on that private loopback port and the
+`opencode-cookie-shim.mjs` proxy takes `OPENCODE_SERVE_PORT`, translating the
+cookie to HTTP Basic for the upstream and a browser pairing link into the
+2.5.1-style `Set-Cookie`.
+
 Authentication is never optional: `/api`, `/openapi.json` and `/auth/` all answer
 `401` to a request with no credentials (verified on 2.4.2). Set
 `OPENCODE_SERVER_PASSWORD` to choose the password; with it unset the server
