@@ -170,13 +170,24 @@ if [ -n "${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ]; then
     gh auth setup-git 2>/dev/null || true
 fi
 
+is_on() {
+    case "$1" in
+        1|true|TRUE|yes|on) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 # Optional headless opencode server, for direct TUI/web attach on its own port.
 if [ -n "${OPENCODE_SERVE_PORT:-}" ]; then
-    shim_upstream_port="${OPENCODE_COOKIE_SHIM_UPSTREAM_PORT:-4097}"
-    opencode serve --port "${shim_upstream_port}" --hostname 127.0.0.1 >/var/log/opencode-serve.log 2>&1 &
-    OPENCODE_COOKIE_SHIM_PORT="${OPENCODE_SERVE_PORT}" \
-        OPENCODE_COOKIE_SHIM_UPSTREAM_PORT="${shim_upstream_port}" \
-        node /usr/local/bin/opencode-cookie-shim.mjs >/var/log/opencode-cookie-shim.log 2>&1 &
+    if is_on "${OPENCODE_COOKIE_SHIM_ENABLE:-0}"; then
+        shim_upstream_port="${OPENCODE_COOKIE_SHIM_UPSTREAM_PORT:-4097}"
+        opencode serve --port "${shim_upstream_port}" --hostname 127.0.0.1 >/var/log/opencode-serve.log 2>&1 &
+        OPENCODE_COOKIE_SHIM_PORT="${OPENCODE_SERVE_PORT}" \
+            OPENCODE_COOKIE_SHIM_UPSTREAM_PORT="${shim_upstream_port}" \
+            node /usr/local/bin/opencode-cookie-shim.mjs >/var/log/opencode-cookie-shim.log 2>&1 &
+    else
+        opencode serve --port "${OPENCODE_SERVE_PORT}" --hostname 0.0.0.0 >/var/log/opencode-serve.log 2>&1 &
+    fi
 fi
 
 # opencode v2 authenticates from its own credential store, not from auth.json:
@@ -228,13 +239,6 @@ sync_credential_store
 #                           + golangci-lint, sqlx-cli, cross, cargo-deny, flamegraph,
 #                           mdbook-admonish, sshpass, mdbook
 #   EXTRA_TOOLS_SOURCES=1   Dart SDK (Mangayomi) + nix-bin + remaining LSPs
-is_on() {
-    case "$1" in
-        1|true|TRUE|yes|on) return 0 ;;
-        *) return 1 ;;
-    esac
-}
-
 if is_on "${EXTRA_TOOLS:-0}"; then
     set +e
     (

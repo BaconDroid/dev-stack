@@ -335,13 +335,15 @@ Set `OPENCODE_SERVE_PORT` (e.g. `4096`) and publish `-p 4096:4096` to also run a
 headless `opencode serve` alongside Orca, for direct TUI/web attach.
 
 `OPENCODE_VERSION` is pinned to `2.5.1` in `versions.sh` because 2.6.0 dropped
-the `opencode_session` cookie. To follow newer releases and keep the cookie, the
-entrypoint always puts the `opencode-cookie-shim.mjs` proxy on
-`OPENCODE_SERVE_PORT` and moves `opencode serve` to a private loopback port
-(`OPENCODE_COOKIE_SHIM_UPSTREAM_PORT`, default `4097`): the published port does
-not change, the shim translates the cookie to HTTP Basic for the upstream and a
-browser pairing link into the 2.5.1-style `Set-Cookie`. Raise the pin with
-`PIN_OPENCODE_VERSION` to build from a newer release.
+the `opencode_session` cookie. The `opencode-cookie-shim.mjs` proxy is opt-in:
+set `OPENCODE_COOKIE_SHIM_ENABLE=1` to put it on `OPENCODE_SERVE_PORT` and move
+`opencode serve` to a private loopback port (`OPENCODE_COOKIE_SHIM_UPSTREAM_PORT`,
+default `4097`). The published port does not change, the shim translates the
+cookie to HTTP Basic for the upstream and a browser pairing link into the
+2.5.1-style `Set-Cookie`. It works with the pinned `2.5.1` as well as newer
+servers, so it can be tried before raising the pin with `PIN_OPENCODE_VERSION`.
+With the variable unset or `0` (the default), `opencode serve` listens directly
+on `OPENCODE_SERVE_PORT` as before.
 
 Authentication is never optional: `/api`, `/openapi.json` and `/auth/` all answer
 `401` to a request with no credentials (verified on 2.4.2). Set
