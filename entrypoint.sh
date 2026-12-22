@@ -82,6 +82,12 @@ fi
 if [ -n "${CMD_API_KEY:-}" ]; then
     seed_provider_key commandcode CMD_API_KEY
 fi
+# Ollama Cloud (https://ollama.com/): the overlay declares the `ollama` provider
+# on the OpenAI-compatible endpoint https://ollama.com/v1 and reads its key as
+# OLLAMA_API_KEY. Seeding keeps it in the same store as the other providers.
+if [ -n "${OLLAMA_API_KEY:-}" ]; then
+    seed_provider_key ollama OLLAMA_API_KEY
+fi
 # Secrets opencode does not manage (gh token, Gmail, the server password) live in
 # one JSON file beside auth.json. Non-empty environment wins and rewrites the
 # entry; empty or missing keeps what is stored, so a recreate with blank template
@@ -89,7 +95,7 @@ fi
 # GITLAB_TOKEN/GITLAB_INSTANCE_URL: names opencode's gitlab provider reads.
 # GITLAB_HOST was never consumed by anything and is gone.
 SECRETS_FILE="${XDG_DATA_HOME:-/root/.local/share}/opencode/dev-stack-secrets.json"
-SECRET_NAMES="GITHUB_PERSONAL_ACCESS_TOKEN GITLAB_TOKEN GITLAB_INSTANCE_URL GMAIL_APP_PASSWORD OPENCODE_SERVER_PASSWORD ORCA_PAIRING_ADDRESS UNIFI_API_KEY OPENCODE_API_KEY CMD_API_KEY"
+SECRET_NAMES="GITHUB_PERSONAL_ACCESS_TOKEN GITLAB_TOKEN GITLAB_INSTANCE_URL GMAIL_APP_PASSWORD OPENCODE_SERVER_PASSWORD ORCA_PAIRING_ADDRESS UNIFI_API_KEY OPENCODE_API_KEY CMD_API_KEY OLLAMA_API_KEY"
 
 seed_secret() {
     env_name="$1"

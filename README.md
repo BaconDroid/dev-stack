@@ -307,7 +307,21 @@ work without the entrypoint: both providers are built into opencode, which reads
 two variables from the environment. The entrypoint **also** stores them in
 `auth.json` under the `opencode-go` and `commandcode` provider ids, so every
 subscription lives in one store and a config override that drops the built-in
-convention still finds the key. Nothing else changes: a missing variable seeds nothing.
+convention still finds the key. Both variables are also kept in
+`dev-stack-secrets.json`, so a recreate with blank template fields restores them.
+Nothing else changes: a missing variable seeds nothing.
+
+## Ollama Cloud key (optional)
+
+Set `OLLAMA_API_KEY` (key from <https://ollama.com/settings/keys>) and the entrypoint
+stores it in opencode's `auth.json` under the `ollama` provider id, keeping any other
+stored credential and leaving the file mode 600. The variable is also kept in
+`dev-stack-secrets.json`, so a recreate with a blank template field restores it.
+
+`unraid-stack`'s overlay declares `ollama` as `@ai-sdk/openai-compatible` at
+`https://ollama.com/v1`, with `apiKey` read from `{env:OLLAMA_API_KEY}` and
+`deepseek-v4.1-flash:1214` listed explicitly. Direct cloud requests use the identifiers
+from `https://ollama.com/api/tags`; `:1214` is the December 2026 checkpoint.
 
 All the subscriptions therefore appear in one place:
 
