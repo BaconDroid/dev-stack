@@ -222,10 +222,11 @@ docker run -d --name dev-stack --init \
 
 Set `OPEN_DESIGN_API_KEY` (key for <https://go.open-design.ai/>) and the
 entrypoint stores it in opencode's `auth.json` under the provider id
-`open-design`, keeping any other stored credentials. The provider itself
-(`baseURL`, models) must still be declared in the opencode config under
-`/root/.config/opencode`. `auth.json` lives in `~/.local/share/opencode`, which
-is not a volume in the example above, so the key is re-seeded on every start.
+`open-design`, keeping any other stored credentials. The variable is also kept in
+`dev-stack-secrets.json`, so a recreate with a blank template field restores it
+into the environment and re-seeds `auth.json`. The provider itself (`baseURL`,
+models) must still be declared in the opencode config under
+`/root/.config/opencode`.
 
 ## AIReiter API key (optional)
 
@@ -233,7 +234,8 @@ Set `AIREITER_API_KEY` (key for the Coding Plan, <https://aireiter.com/coding-pl
 and the entrypoint stores it in opencode's `auth.json` under **both** provider ids of
 that plan - `aireiter` (OpenAI-compatible) and `aireiter-anthropic` (Anthropic
 Messages) - because one plan and one key serve the two endpoints. Any other stored
-credential is kept, and the file is left mode 600.
+credential is kept, and the file is left mode 600. The variable is also kept in
+`dev-stack-secrets.json`, so a recreate with a blank template field restores it.
 
 The provider itself (`baseURL`, models) must still be declared in the opencode config
 under `/root/.config/opencode`, where it reads the key as `{env:AIREITER_API_KEY}`. Both
@@ -251,7 +253,8 @@ sh entrypoint.sh --seed-only
 
 Set `QCODE_API_KEY` (key for a QCode plan, <https://qcode.cc/en/pricing>) and the
 entrypoint stores it in opencode's `auth.json` under both provider ids, `qcode` and
-`qcode-chat`, keeping any other stored credential and leaving the file mode 600.
+`qcode-chat`, keeping any other stored credential and leaving the file mode 600. The variable is also kept in
+`dev-stack-secrets.json`, so a recreate with a blank template field restores it.
 
 `unraid-stack`'s overlay declares both. `qcode` is `@ai-sdk/anthropic` on
 `https://api.qcode.cc/claude/v1` and carries the Claude family; `qcode-chat` is
@@ -270,7 +273,8 @@ ids also answer on the Responses interface if that leg ever regresses. Keys are 
 Set `ALIBABA_TOKEN_PLAN_API_KEY` (key for a Model Studio Token Plan,
 <https://www.alibabacloud.com/help/en/model-studio/token-plan-overview>) and the
 entrypoint stores it in opencode's `auth.json` under the `alibaba-token-plan` provider
-id, keeping any other stored credential and leaving the file mode 600.
+id, keeping any other stored credential and leaving the file mode 600. The variable is also kept in
+`dev-stack-secrets.json`, so a recreate with a blank template field restores it.
 
 Nothing needs to be declared in the config: opencode ships that provider itself and
 reads the variable from the environment, so the key alone already enables it - seeding

@@ -40,6 +40,49 @@ seed_provider_key() {
         echo "dev-stack: could not seed ${env_name} into ${auth_file}" >&2
     fi
 }
+# Secrets opencode does not manage (gh token, Gmail, the server password) live in
+# one JSON file beside auth.json. Non-empty environment wins and rewrites the
+# entry; empty or missing keeps what is stored, so a recreate with blank template
+# fields never loses a key.
+# GITLAB_TOKEN/GITLAB_INSTANCE_URL: names opencode's gitlab provider reads.
+# GITLAB_HOST was never consumed by anything and is gone.
+SECRETS_FILE="${XDG_DATA_HOME:-/root/.local/share}/opencode/dev-stack-secrets.json"
+SECRET_NAMES="GITHUB_PERSONAL_ACCESS_TOKEN GITLAB_TOKEN GITLAB_INSTANCE_URL GMAIL_APP_PASSWORD OPENCODE_SERVER_PASSWORD ORCA_PAIRING_ADDRESS UNIFI_API_KEY OPENCODE_API_KEY CMD_API_KEY OLLAMA_API_KEY OPEN_DESIGN_API_KEY AIREITER_API_KEY QCODE_API_KEY ALIBABA_TOKEN_PLAN_API_KEY"
+
+seed_secret() {
+    env_name="$1"
+    value="$(printenv "${env_name}" 2>/dev/null || true)"
+    [ -n "${value}" ] || return 0
+    mkdir -p "$(dirname "${SECRETS_FILE}")"
+    if ! jq -e . "${SECRETS_FILE}" >/dev/null 2>&1; then
+        echo '{}' > "${SECRETS_FILE}"
+    fi
+    if jq --arg id "${env_name}" --arg var "${env_name}" \
+        '.[$id] = env[$var]' "${SECRETS_FILE}" > "${SECRETS_FILE}.tmp"; then
+        chmod 600 "${SECRETS_FILE}.tmp"
+        mv "${SECRETS_FILE}.tmp" "${SECRETS_FILE}"
+    else
+        rm -f "${SECRETS_FILE}.tmp"
+        echo "dev-stack: could not persist ${env_name}" >&2
+    fi
+}
+
+# Container environment is frozen at creation, so the stored values have to be
+# exported before anything forks, or only this shell would see them.
+restore_secret() {
+    env_name="$1"
+    [ -s "${SECRETS_FILE}" ] || return 0
+    [ -z "$(printenv "${env_name}" 2>/dev/null || true)" ] || return 0
+    stored="$(jq -r --arg k "${env_name}" '.[$k] // empty' "${SECRETS_FILE}" 2>/dev/null || true)"
+    [ -n "${stored}" ] || return 0
+    export "${env_name}=${stored}"
+}
+
+for secret_name in ${SECRET_NAMES}; do
+    seed_secret "${secret_name}"
+    restore_secret "${secret_name}"
+done
+
 # open-design (https://go.open-design.ai/), one provider id.
 if [ -n "${OPEN_DESIGN_API_KEY:-}" ]; then
     seed_provider_key open-design OPEN_DESIGN_API_KEY
@@ -88,48 +131,6 @@ fi
 if [ -n "${OLLAMA_API_KEY:-}" ]; then
     seed_provider_key ollama OLLAMA_API_KEY
 fi
-# Secrets opencode does not manage (gh token, Gmail, the server password) live in
-# one JSON file beside auth.json. Non-empty environment wins and rewrites the
-# entry; empty or missing keeps what is stored, so a recreate with blank template
-# fields never loses a key.
-# GITLAB_TOKEN/GITLAB_INSTANCE_URL: names opencode's gitlab provider reads.
-# GITLAB_HOST was never consumed by anything and is gone.
-SECRETS_FILE="${XDG_DATA_HOME:-/root/.local/share}/opencode/dev-stack-secrets.json"
-SECRET_NAMES="GITHUB_PERSONAL_ACCESS_TOKEN GITLAB_TOKEN GITLAB_INSTANCE_URL GMAIL_APP_PASSWORD OPENCODE_SERVER_PASSWORD ORCA_PAIRING_ADDRESS UNIFI_API_KEY OPENCODE_API_KEY CMD_API_KEY OLLAMA_API_KEY"
-
-seed_secret() {
-    env_name="$1"
-    value="$(printenv "${env_name}" 2>/dev/null || true)"
-    [ -n "${value}" ] || return 0
-    mkdir -p "$(dirname "${SECRETS_FILE}")"
-    if ! jq -e . "${SECRETS_FILE}" >/dev/null 2>&1; then
-        echo '{}' > "${SECRETS_FILE}"
-    fi
-    if jq --arg id "${env_name}" --arg var "${env_name}" \
-        '.[$id] = env[$var]' "${SECRETS_FILE}" > "${SECRETS_FILE}.tmp"; then
-        chmod 600 "${SECRETS_FILE}.tmp"
-        mv "${SECRETS_FILE}.tmp" "${SECRETS_FILE}"
-    else
-        rm -f "${SECRETS_FILE}.tmp"
-        echo "dev-stack: could not persist ${env_name}" >&2
-    fi
-}
-
-# Container environment is frozen at creation, so the stored values have to be
-# exported before anything forks, or only this shell would see them.
-restore_secret() {
-    env_name="$1"
-    [ -s "${SECRETS_FILE}" ] || return 0
-    [ -z "$(printenv "${env_name}" 2>/dev/null || true)" ] || return 0
-    stored="$(jq -r --arg k "${env_name}" '.[$k] // empty' "${SECRETS_FILE}" 2>/dev/null || true)"
-    [ -n "${stored}" ] || return 0
-    export "${env_name}=${stored}"
-}
-
-for secret_name in ${SECRET_NAMES}; do
-    seed_secret "${secret_name}"
-    restore_secret "${secret_name}"
-done
 
 # # SSH: the identity stays on the host, mounted read-only at /host-ssh, while the
 # container's own ~/.ssh is a writable volume, so known_hosts and config survive
