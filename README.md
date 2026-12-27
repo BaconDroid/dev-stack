@@ -88,7 +88,7 @@ To pin one tool for a single build, export `PIN_` plus its name:
 PIN_ORCA_VERSION=v1.4.278 ./build.sh
 ```
 
-`OPENCODE_VERSION` is pinned to `2.5.1` in `versions.sh` (the last release whose Web UI authenticates with the `opencode_session` cookie; 2.6.0 dropped the cookie and broke the remote UI with 401 bursts). `PIN_OPENCODE_VERSION` overrides it.
+`OPENCODE_VERSION` resolves the current release in `versions.sh` (`2.6.7` when last checked). OpenCode 2.6+ needs the cookie shim for the Web UI session cookie, so the container enables it by default. `PIN_OPENCODE_VERSION` overrides the resolved version.
 
 The variables are `PIN_GH_VERSION`, `PIN_OPENCODE_VERSION`, `PIN_ORCA_VERSION`,
 `PIN_RUST_VERSION`, `PIN_ACTIONLINT_VERSION`,
@@ -338,16 +338,14 @@ docker exec dev-stack sh -c 'jq -r "keys[]" ~/.local/share/opencode/auth.json'
 Set `OPENCODE_SERVE_PORT` (e.g. `4096`) and publish `-p 4096:4096` to also run a
 headless `opencode serve` alongside Orca, for direct TUI/web attach.
 
-`OPENCODE_VERSION` is pinned to `2.5.1` in `versions.sh` because 2.6.0 dropped
-the `opencode_session` cookie. The `opencode-cookie-shim.mjs` proxy is opt-in:
-set `OPENCODE_COOKIE_SHIM_ENABLE=1` to put it on `OPENCODE_SERVE_PORT` and move
-`opencode serve` to a private loopback port (`OPENCODE_COOKIE_SHIM_UPSTREAM_PORT`,
-default `4097`). The published port does not change, the shim translates the
-cookie to HTTP Basic for the upstream and a browser pairing link into the
-2.5.1-style `Set-Cookie`. It works with the pinned `2.5.1` as well as newer
-servers, so it can be tried before raising the pin with `PIN_OPENCODE_VERSION`.
-With the variable unset or `0` (the default), `opencode serve` listens directly
-on `OPENCODE_SERVE_PORT` as before.
+OpenCode 2.6 dropped the `opencode_session` cookie, so the
+`opencode-cookie-shim.mjs` proxy is on by default: it sits on
+`OPENCODE_SERVE_PORT` and moves `opencode serve` to a private loopback port
+(`OPENCODE_COOKIE_SHIM_UPSTREAM_PORT`, default `4097`). The published port does
+not change, the shim translates the cookie to HTTP Basic for the upstream and a
+browser pairing link into the 2.5.1-style `Set-Cookie`. Set
+`OPENCODE_COOKIE_SHIM_ENABLE=0` to make `opencode serve` listen directly on
+`OPENCODE_SERVE_PORT` without the shim.
 
 Authentication is never optional: `/api`, `/openapi.json` and `/auth/` all answer
 `401` to a request with no credentials (verified on 2.4.2). Set
