@@ -53,22 +53,22 @@ const server = http.createServer(async (req, res) => {
 
   if (pairing && accept.includes("text/html") && req.method === "GET") {
     try {
-      const redeem = await upstream(`/auth/connect/${pairing[1]}`, {
-        host: req.headers.host || `${upstreamHost}:${upstreamPort}`,
-        accept: "application/json",
-      })
-      if (redeem.status === 200) {
-        const { token } = JSON.parse(redeem.body.toString("utf-8"))
-        res.writeHead(302, {
-          location: "/",
-          "cache-control": "no-store",
-          "set-cookie": `${cookieName(portOf(req.headers.host))}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE}`,
-        })
-        res.end()
-        return
+      const response = await upstream(`/auth/connect/${pairing[1]}`, upstreamHeaders(req, url))
+      const contentType = String(response.headers["content-type"] || "")
+      if (response.status === 200 && /\bjson\b/i.test(contentType)) {
+        const { token } = JSON.parse(response.body.toString("utf-8"))
+        if (token) {
+          res.writeHead(302, {
+            location: "/",
+            "cache-control": "no-store",
+            "set-cookie": `${cookieName(portOf(req.headers.host))}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE}`,
+          })
+          res.end()
+          return
+        }
       }
-      res.writeHead(redeem.status, { "content-type": "text/plain" })
-      res.end("This pairing link expired or was already used. Run `opencode pair` to get a new one.")
+      res.writeHead(response.status, response.headers)
+      res.end(response.body)
       return
     } catch (error) {
       res.writeHead(502, { "content-type": "text/plain" })

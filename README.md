@@ -344,8 +344,10 @@ OpenCode 2.6 dropped the `opencode_session` cookie, so the
 `opencode-cookie-shim.mjs` proxy is on by default: it sits on
 `OPENCODE_SERVE_PORT` and moves `opencode serve` to a private loopback port
 (`OPENCODE_COOKIE_SHIM_UPSTREAM_PORT`, default `4097`). The published port does
-not change, the shim translates the cookie to HTTP Basic for the upstream and a
-browser pairing link into the 2.5.1-style `Set-Cookie`. Set
+not change: the shim translates the old cookie to HTTP Basic for the upstream and
+passes browser pairing links through so the 2.6.7 Web UI redeems its `#pair` code
+as JSON; an upstream that answers the browser link with a JSON token is still
+converted to the 2.5.1-style `Set-Cookie`. Set
 `OPENCODE_COOKIE_SHIM_ENABLE=0` to make `opencode serve` listen directly on
 `OPENCODE_SERVE_PORT` without the shim.
 
