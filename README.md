@@ -88,7 +88,7 @@ To pin one tool for a single build, export `PIN_` plus its name:
 PIN_ORCA_VERSION=v1.4.278 ./build.sh
 ```
 
-`OPENCODE_VERSION` resolves the current release in `versions.sh` (`2.6.7` when last checked). OpenCode 2.6+ needs the cookie shim for the Web UI session cookie, so the container enables it by default. `PIN_OPENCODE_VERSION` overrides the resolved version.
+`OPENCODE_VERSION` resolves the current release in `versions.sh` (`2.6.7` when last checked). OpenCode 2.6+ dropped the cookie the old Web UI used; the cookie shim remains available opt-in with `OPENCODE_COOKIE_SHIM_ENABLE=1`, and is off by default. `PIN_OPENCODE_VERSION` overrides the resolved version.
 
 The variables are `PIN_GH_VERSION`, `PIN_OPENCODE_VERSION`, `PIN_ORCA_VERSION`,
 `PIN_RUST_VERSION`, `PIN_ACTIONLINT_VERSION`,
@@ -341,16 +341,16 @@ Set `OPENCODE_SERVE_PORT` (e.g. `4096`) and publish `-p 4096:4096` to also run a
 headless `opencode serve` alongside Orca, for direct TUI/web attach.
 
 OpenCode 2.6 dropped the `opencode_session` cookie, so the
-`opencode-cookie-shim.mjs` proxy is on by default: it sits on
-`OPENCODE_SERVE_PORT` and moves `opencode serve` to a private loopback port
-(`OPENCODE_COOKIE_SHIM_UPSTREAM_PORT`, default `4097`). The published port does
-not change: the shim translates the old cookie to HTTP Basic for the upstream and
-passes browser pairing links through so the 2.6.7 Web UI redeems its `#pair` code
-as JSON; an upstream that answers the browser link with a JSON token is still
-converted to the 2.5.1-style `Set-Cookie`. `/api/info` reports the public
-`Host` URL instead of the loopback upstream, and absolute upstream redirects
-are rebased onto that host. Set
-`OPENCODE_COOKIE_SHIM_ENABLE=0` to make `opencode serve` listen directly on
+`opencode-cookie-shim.mjs` proxy is available opt-in: set
+`OPENCODE_COOKIE_SHIM_ENABLE=1` to put it on `OPENCODE_SERVE_PORT` and move
+`opencode serve` to a private loopback port (`OPENCODE_COOKIE_SHIM_UPSTREAM_PORT`,
+default `4097`). The published port does not change: the shim translates the old
+cookie to HTTP Basic for the upstream and passes browser pairing links through
+so the 2.6.7 Web UI redeems its `#pair` code as JSON; an upstream that answers
+the browser link with a JSON token is still converted to the 2.5.1-style
+`Set-Cookie`. `/api/info` reports the public `Host` URL instead of the loopback
+upstream, and absolute upstream redirects are rebased onto that host. With the
+variable unset or `0` (the default), `opencode serve` listens directly on
 `OPENCODE_SERVE_PORT` without the shim.
 
 Authentication is never optional: `/api`, `/openapi.json` and `/auth/` all answer

@@ -193,11 +193,11 @@ is_on() {
     esac
 }
 
+# The cookie shim is opt-in; set OPENCODE_COOKIE_SHIM_ENABLE=1 to use it with
+# OpenCode 2.6+.
 # Optional headless opencode server, for direct TUI/web attach on its own port.
-# The cookie shim is on by default because OpenCode 2.6+ dropped the Web UI
-# session cookie; set OPENCODE_COOKIE_SHIM_ENABLE=0 to listen directly.
 if [ -n "${OPENCODE_SERVE_PORT:-}" ]; then
-    if is_on "${OPENCODE_COOKIE_SHIM_ENABLE:-1}"; then
+    if is_on "${OPENCODE_COOKIE_SHIM_ENABLE:-0}"; then
         shim_upstream_port="${OPENCODE_COOKIE_SHIM_UPSTREAM_PORT:-4097}"
         opencode serve --port "${shim_upstream_port}" --hostname 127.0.0.1 >/var/log/opencode-serve.log 2>&1 &
         OPENCODE_COOKIE_SHIM_PORT="${OPENCODE_SERVE_PORT}" \
