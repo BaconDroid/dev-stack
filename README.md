@@ -347,7 +347,9 @@ OpenCode 2.6 dropped the `opencode_session` cookie, so the
 not change: the shim translates the old cookie to HTTP Basic for the upstream and
 passes browser pairing links through so the 2.6.7 Web UI redeems its `#pair` code
 as JSON; an upstream that answers the browser link with a JSON token is still
-converted to the 2.5.1-style `Set-Cookie`. Set
+converted to the 2.5.1-style `Set-Cookie`. `/api/info` reports the public
+`Host` URL instead of the loopback upstream, and absolute upstream redirects
+are rebased onto that host. Set
 `OPENCODE_COOKIE_SHIM_ENABLE=0` to make `opencode serve` listen directly on
 `OPENCODE_SERVE_PORT` without the shim.
 

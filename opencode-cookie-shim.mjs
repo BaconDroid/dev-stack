@@ -46,6 +46,18 @@ function upstreamHeaders(req, url) {
   return headers
 }
 
+function publicOrigin(req) {
+  const proto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0].trim() || "http"
+  return req.headers.host ? `${proto}://${req.headers.host}` : undefined
+}
+
+function rewriteLocation(location, req) {
+  if (typeof location !== "string") return location
+  const upstreamOrigin = `http://${upstreamHost}:${upstreamPort}`
+  const origin = publicOrigin(req)
+  return origin && location.startsWith(upstreamOrigin) ? `${origin}${location.slice(upstreamOrigin.length)}` : location
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`)
   const accept = req.headers.accept || ""
@@ -67,7 +79,40 @@ const server = http.createServer(async (req, res) => {
           return
         }
       }
-      res.writeHead(response.status, response.headers)
+      const headers = { ...response.headers }
+      if (headers.location !== undefined) headers.location = rewriteLocation(headers.location, req)
+      res.writeHead(response.status, headers)
+      res.end(response.body)
+      return
+    } catch (error) {
+      res.writeHead(502, { "content-type": "text/plain" })
+      res.end(`cookie shim error: ${error}`)
+      return
+    }
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/info") {
+    try {
+      const headers = upstreamHeaders(req, url)
+      headers["accept-encoding"] = "identity"
+      const response = await upstream(req.url, headers, req.method)
+      const out = { ...response.headers }
+      if (out.location !== undefined) out.location = rewriteLocation(out.location, req)
+      delete out["transfer-encoding"]
+      if (response.status === 200 && /\bjson\b/i.test(String(out["content-type"] || ""))) {
+        try {
+          const info = JSON.parse(response.body.toString("utf-8"))
+          const origin = publicOrigin(req)
+          if (origin && Array.isArray(info.urls)) info.urls = [origin]
+          const body = Buffer.from(JSON.stringify(info))
+          delete out["content-encoding"]
+          out["content-length"] = String(body.length)
+          res.writeHead(response.status, out)
+          res.end(body)
+          return
+        } catch {}
+      }
+      res.writeHead(response.status, out)
       res.end(response.body)
       return
     } catch (error) {
@@ -83,7 +128,9 @@ const server = http.createServer(async (req, res) => {
   const preq = http.request(
     { host: upstreamHost, port: upstreamPort, path: req.url, method: req.method, headers: upstreamHeaders(req, url) },
     (pres) => {
-      res.writeHead(pres.statusCode || 502, pres.headers)
+      const headers = { ...pres.headers }
+      if (headers.location !== undefined) headers.location = rewriteLocation(headers.location, req)
+      res.writeHead(pres.statusCode || 502, headers)
       pres.pipe(res)
     },
   )
