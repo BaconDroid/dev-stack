@@ -201,7 +201,9 @@ docker run -d --name dev-stack --init \
   empty or missing one keeps it**. A blank template field therefore never erases
   a key.
   Container environment is frozen at creation, so the entrypoint exports the
-  stored values before anything forks.
+  stored values before anything forks. It also mirrors the restored GitHub token
+  into `~/.local/share/opencode/github-token` (mode 600) for the GitHub MCP
+  config, so a server started outside the entrypoint still authenticates.
 - **SSH keeps the identity outside the container.** The host keys are mounted
   read-only at `/host-ssh` and never copied; the container's own `~/.ssh` is a
   writable volume holding `config` (one `IdentityFile` per key the host has) and

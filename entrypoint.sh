@@ -83,6 +83,21 @@ for secret_name in ${SECRET_NAMES}; do
     restore_secret "${secret_name}"
 done
 
+# The GitHub MCP header uses {file:...} rather than {env:...} so a server
+# started outside this entrypoint (the CLI background service) still
+# authenticates; mirror the restored token into that mode-600 file.
+GITHUB_TOKEN_FILE="${XDG_DATA_HOME:-/root/.local/share}/opencode/github-token"
+mkdir -p "$(dirname "${GITHUB_TOKEN_FILE}")"
+if [ -n "${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ]; then
+    if (umask 077; printf '%s' "${GITHUB_PERSONAL_ACCESS_TOKEN}" > "${GITHUB_TOKEN_FILE}") 2>/dev/null; then
+        chmod 600 "${GITHUB_TOKEN_FILE}" || true
+    else
+        echo "dev-stack: could not write ${GITHUB_TOKEN_FILE}" >&2
+    fi
+else
+    rm -f "${GITHUB_TOKEN_FILE}"
+fi
+
 # open-design (https://go.open-design.ai/), one provider id.
 if [ -n "${OPEN_DESIGN_API_KEY:-}" ]; then
     seed_provider_key open-design OPEN_DESIGN_API_KEY
