@@ -59,7 +59,7 @@ time (nothing is pinned in the repository):
 - **`stylua`** (format), **`selene`** (lint), **`lua-language-server`** (LSP)
 - **Rust** (rustup, clippy, rustfmt, rust-analyzer) for the rakuyomi backend,
   with the C toolchain and fontconfig/freetype headers its `-sys` crates need
-- **Node 22 LTS / bun** for the JavaScript source formats those readers consume
+- **Node 24 LTS / bun** for the JavaScript source formats those readers consume
 - `zip` / `unzip` to package a `.koplugin`, `git` / `gh` for the PR flow
 
 Not baked yet (tracked on issue #1): Swift for Aidoku sources, Kotlin for

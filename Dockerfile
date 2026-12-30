@@ -176,7 +176,7 @@ RUN set -eux; \
 # Node.js LTS (many agent tools depend on it). No global @biomejs/biome: the
 # only project with a biome.json carries its own copy in devDependencies.
 RUN set -eux; \
-    curl -fsSL https://deb.nodesource.com/setup_22.x | bash -; \
+    curl -fsSL https://deb.nodesource.com/setup_24.x | bash -; \
     apt-get install -y --no-install-recommends nodejs; \
     rm -rf /var/lib/apt/lists/*; \
     node --version; \
